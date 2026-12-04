@@ -1,4 +1,5 @@
-import { FormEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { CalendarDays, Clock3, LayoutDashboard, Link2, MessageCircle, Plus, Settings, Youtube } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
@@ -71,7 +72,7 @@ function App() {
     try {
       const response = await fetch(`${apiUrl}/auth/youtube/start`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${session.access_token}\" },
+        headers: { Authorization: `Bearer ${session.access_token}` },
       });
       const payload = await response.json() as { authorizationUrl?: string; error?: string };
       if (!response.ok || !payload.authorizationUrl) {
