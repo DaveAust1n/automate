@@ -60,7 +60,13 @@ async function authenticatedUser(authorization?: string) {
   return data.user;
 }
 
-await app.register(cors, {\n  origin: appUrl ? [appUrl] : false,\n  methods: ["GET", "POST", "OPTIONS"],\n  allowedHeaders: ["Authorization", "Content-Type"],\n});\n\napp.get("/health", async () => ({
+await app.register(cors, {
+  origin: appUrl ? [appUrl] : false,
+  methods: ["GET", "POST", "OPTIONS"],
+  allowedHeaders: ["Authorization", "Content-Type"],
+});
+
+app.get("/health", async () => ({
   status: "ok",
   service: "metroschedule-api",
   timestamp: new Date().toISOString(),
