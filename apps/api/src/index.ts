@@ -12,7 +12,7 @@ const googleClientId = process.env.YOUTUBE_CLIENT_ID;
 const googleClientSecret = process.env.YOUTUBE_CLIENT_SECRET;
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabasePublishableKey = process.env.SUPABASE_PUBLISHABLE_KEY;
-const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const supabaseServiceRoleKey = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 const requiredEnv = [
   ["APP_URL", appUrl],
@@ -21,7 +21,7 @@ const requiredEnv = [
   ["YOUTUBE_CLIENT_SECRET", googleClientSecret],
   ["SUPABASE_URL", supabaseUrl],
   ["SUPABASE_PUBLISHABLE_KEY", supabasePublishableKey],
-  ["SUPABASE_SERVICE_ROLE_KEY", supabaseServiceRoleKey],
+  ["SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY)", supabaseServiceRoleKey],
   ["TOKEN_ENCRYPTION_KEY", process.env.TOKEN_ENCRYPTION_KEY],
 ] as const;
 
