@@ -1,0 +1,17 @@
+{
+  "name": "metroschedule",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@9.15.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev:web": "pnpm --filter @metroschedule/web dev",
+    "dev:api": "pnpm --filter @metroschedule/api dev",
+    "dev:worker": "pnpm --filter @metroschedule/worker dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  }
+}
