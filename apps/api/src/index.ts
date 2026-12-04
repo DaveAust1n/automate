@@ -1,12 +1,242 @@
 import Fastify from "fastify";
+import cors from "@fastify/cors";
+import { createClient } from "@supabase/supabase-js";
+import { randomBytes } from "node:crypto";
+import { encryptToken } from "./lib/google-oauth.js";
 
-const app = Fastify({ logger: true });
+const app = Fastify({ logger: true, trustProxy: true });
+
+const appUrl = process.env.APP_URL?.replace(/\/$/, "");
+const apiPublicUrl = process.env.API_PUBLIC_URL?.replace(/\/$/, "");
+const googleClientId = process.env.YOUTUBE_CLIENT_ID;
+const googleClientSecret = process.env.YOUTUBE_CLIENT_SECRET;
+const supabaseUrl = process.env.SUPABASE_URL;
+const supabasePublishableKey = process.env.SUPABASE_PUBLISHABLE_KEY;
+const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+const requiredEnv = [
+  ["APP_URL", appUrl],
+  ["API_PUBLIC_URL", apiPublicUrl],
+  ["YOUTUBE_CLIENT_ID", googleClientId],
+  ["YOUTUBE_CLIENT_SECRET", googleClientSecret],
+  ["SUPABASE_URL", supabaseUrl],
+  ["SUPABASE_PUBLISHABLE_KEY", supabasePublishableKey],
+  ["SUPABASE_SERVICE_ROLE_KEY", supabaseServiceRoleKey],
+  ["TOKEN_ENCRYPTION_KEY", process.env.TOKEN_ENCRYPTION_KEY],
+] as const;
+
+const publicSupabase = supabaseUrl && supabasePublishableKey
+  ? createClient(supabaseUrl, supabasePublishableKey, {
+      auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+    })
+  : null;
+
+const adminSupabase = supabaseUrl && supabaseServiceRoleKey
+  ? createClient(supabaseUrl, supabaseServiceRoleKey, {
+      auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+    })
+  : null;
+
+const YOUTUBE_SCOPES = [
+  "https://www.googleapis.com/auth/youtube.readonly",
+  "https://www.googleapis.com/auth/yt-analytics.readonly",
+];
+
+function assertOAuthConfigured() {
+  const missing = requiredEnv.filter(([, value]) => !value).map(([name]) => name);
+  if (missing.length) throw new Error(`Missing server configuration: ${missing.join(", ")}`);
+  if (!publicSupabase || !adminSupabase) throw new Error("Supabase clients are unavailable.");
+}
+
+function callbackUri() {
+  return `${apiPublicUrl}/auth/youtube/callback`;
+}
+
+async function authenticatedUser(authorization?: string) {
+  if (!authorization?.startsWith("Bearer ") || !publicSupabase) return null;
+  const token = authorization.slice("Bearer ".length);
+  const { data, error } = await publicSupabase.auth.getUser(token);
+  if (error || !data.user) return null;
+  return data.user;
+}
 
 app.get("/health", async () => ({
   status: "ok",
   service: "metroschedule-api",
-  timestamp: new Date().toISOString()
+  timestamp: new Date().toISOString(),
 }));
+
+app.get("/auth/youtube/start", async (request, reply) => {
+  try {
+    assertOAuthConfigured();
+    const user = await authenticatedUser(request.headers.authorization);
+    if (!user) return reply.code(401).send({ error: "Sign in to MetroSchedule before connecting YouTube." });
+
+    const state = randomBytes(32).toString("hex");
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+    const { error } = await adminSupabase!.from("youtube_oauth_states").insert({
+      state,
+      user_id: user.id,
+      expires_at: expiresAt,
+    });
+    if (error) throw error;
+
+    const params = new URLSearchParams({
+      client_id: googleClientId!,
+      redirect_uri: callbackUri(),
+      response_type: "code",
+      scope: YOUTUBE_SCOPES.join(" "),
+      access_type: "offline",
+      include_granted_scopes: "true",
+      prompt: "consent",
+      state,
+    });
+
+    return reply.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
+  } catch (error) {
+    request.log.error(error);
+    return reply.code(500).send({ error: "Could not start YouTube authorization." });
+  }
+});
+
+app.get<{ Querystring: { code?: string; state?: string; error?: string } }>(
+  "/auth/youtube/callback",
+  async (request, reply) => {
+    try {
+      assertOAuthConfigured();
+      const { code, state, error: providerError } = request.query;
+      if (!state) return reply.code(400).send({ error: "Missing OAuth state." });
+
+      const { data: stateRecord, error: stateError } = await adminSupabase!
+        .from("youtube_oauth_states")
+        .delete()
+        .eq("state", state)
+        .gt("expires_at", new Date().toISOString())
+        .select("user_id")
+        .maybeSingle();
+
+      if (stateError || !stateRecord) {
+        return reply.code(400).send({ error: "Authorization expired or state was already used. Please try again." });
+      }
+
+      if (providerError) {
+        return reply.redirect(`${appUrl}/?youtube=error`);
+      }
+      if (!code) return reply.code(400).send({ error: "Google did not return an authorization code." });
+
+      const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          code,
+          client_id: googleClientId!,
+          client_secret: googleClientSecret!,
+          redirect_uri: callbackUri(),
+          grant_type: "authorization_code",
+        }),
+      });
+      const tokens = await tokenResponse.json() as {
+        access_token?: string;
+        refresh_token?: string;
+        expires_in?: number;
+        token_type?: string;
+        scope?: string;
+        error?: string;
+        error_description?: string;
+      };
+      if (!tokenResponse.ok || !tokens.access_token) {
+        request.log.error({ status: tokenResponse.status, error: tokens.error }, "Google token exchange failed");
+        return reply.redirect(`${appUrl}/?youtube=error`);
+      }
+
+      const channelResponse = await fetch(
+        "https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&id=&mine=true",
+        { headers: { Authorization: `Bearer ${tokens.access_token}` } },
+      );
+      const channelPayload = await channelResponse.json() as {
+        items?: Array<{
+          id: string;
+          snippet?: { title?: string; description?: string; customUrl?: string; thumbnails?: { default?: { url?: string }; high?: { url?: string } } };
+          statistics?: { subscriberCount?: string; videoCount?: string; viewCount?: string };
+        }>;
+      };
+      if (!channelResponse.ok || !channelPayload.items?.length) {
+        request.log.error({ status: channelResponse.status }, "YouTube channel lookup failed");
+        return reply.redirect(`${appUrl}/?youtube=channel-error`);
+      }
+
+      const channel = channelPayload.items[0]!;
+      const { data: existingChannel, error: existingError } = await adminSupabase!
+        .from("youtube_channels")
+        .select("id,user_id")
+        .eq("youtube_channel_id", channel.id)
+        .maybeSingle();
+      if (existingError) throw existingError;
+      if (existingChannel && existingChannel.user_id !== stateRecord.user_id) {
+        return reply.redirect(`${appUrl}/?youtube=already-linked`);
+      }
+
+      const { data: savedChannel, error: channelError } = await adminSupabase!
+        .from("youtube_channels")
+        .upsert({
+          user_id: stateRecord.user_id,
+          youtube_channel_id: channel.id,
+          title: channel.snippet?.title ?? "YouTube channel",
+          description: channel.snippet?.description ?? null,
+          handle: channel.snippet?.customUrl ?? null,
+          custom_url: channel.snippet?.customUrl ?? null,
+          thumbnail_url: channel.snippet?.thumbnails?.high?.url ?? channel.snippet?.thumbnails?.default?.url ?? null,
+          subscriber_count: channel.statistics?.subscriberCount ? Number(channel.statistics.subscriberCount) : null,
+          video_count: channel.statistics?.videoCount ? Number(channel.statistics.videoCount) : null,
+          view_count: channel.statistics?.viewCount ? Number(channel.statistics.viewCount) : null,
+          connected_at: new Date().toISOString(),
+          last_synced_at: new Date().toISOString(),
+        }, { onConflict: "youtube_channel_id" })
+        .select("id")
+        .single();
+      if (channelError || !savedChannel) throw channelError ?? new Error("Channel could not be saved.");
+
+      const { data: previousTokens, error: previousTokenError } = await adminSupabase!
+        .from("youtube_oauth_tokens")
+        .select("refresh_token_ciphertext")
+        .eq("channel_id", savedChannel.id)
+        .maybeSingle();
+      if (previousTokenError) throw previousTokenError;
+
+      const refreshToken = tokens.refresh_token
+        ? encryptToken(tokens.refresh_token)
+        : previousTokens?.refresh_token_ciphertext;
+      if (!refreshToken) {
+        return reply.redirect(`${appUrl}/?youtube=reauthorize`);
+      }
+
+      const { error: tokenError } = await adminSupabase!
+        .from("youtube_oauth_tokens")
+        .upsert({
+          channel_id: savedChannel.id,
+          user_id: stateRecord.user_id,
+          access_token_ciphertext: encryptToken(tokens.access_token),
+          refresh_token_ciphertext: refreshToken,
+          token_type: tokens.token_type ?? "Bearer",
+          scope: tokens.scope ?? YOUTUBE_SCOPES.join(" "),
+          expires_at: new Date(Date.now() + (tokens.expires_in ?? 3600) * 1000).toISOString(),
+          updated_at: new Date().toISOString(),
+        }, { onConflict: "channel_id" });
+      if (tokenError) throw tokenError;
+
+      return reply.redirect(`${appUrl}/?youtube=connected`);
+    } catch (error) {
+      request.log.error(error, "YouTube OAuth callback failed");
+      return reply.redirect(`${appUrl}/?youtube=error`);
+    }
+  },
+);
+
+await app.register(cors, {
+  origin: appUrl ? [appUrl] : false,
+  methods: ["GET", "POST", "OPTIONS"],
+  allowedHeaders: ["Authorization", "Content-Type"],
+});
 
 const port = Number(process.env.PORT ?? 3001);
 const host = process.env.HOST ?? "0.0.0.0";
