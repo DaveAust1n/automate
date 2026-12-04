@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { CalendarDays, Clock3, LayoutDashboard, Link2, MessageCircle, Plus, Settings, Youtube } from "lucide-react";
+import { isSupabaseConfigured } from "./lib/supabase";
 
 const nav = [
   { label: "Overview", icon: LayoutDashboard, active: true },
@@ -8,6 +10,19 @@ const nav = [
 ];
 
 function App() {
+  const [databaseStatus, setDatabaseStatus] = useState<"checking" | "connected" | "offline" | "missing">(
+    isSupabaseConfigured ? "checking" : "missing"
+  );
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    const url = import.meta.env.VITE_SUPABASE_URL as string;
+    const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string;
+    fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } })
+      .then((response) => setDatabaseStatus(response.ok ? "connected" : "offline"))
+      .catch(() => setDatabaseStatus("offline"));
+  }, []);
+
   return (
     <div className="shell">
       <aside className="sidebar">
@@ -17,7 +32,7 @@ function App() {
         <div className="sidebar-bottom"><div className="help-card"><div className="help-icon"><MessageCircle size={18}/></div><strong>Schedule by chat</strong><p>Connect WhatsApp to manage your publishing calendar with messages.</p><button className="button button-small">Connect WhatsApp</button></div><div className="profile"><div className="avatar">M</div><div><strong>My workspace</strong><span>Free beta</span></div></div></div>
       </aside>
       <main className="main">
-        <header className="topbar"><div className="breadcrumb">Workspace <span>/</span> Overview</div><div className="top-actions"><span className="beta-pill">BETA</span><div className="avatar small">M</div></div></header>
+        <header className="topbar"><div className="breadcrumb">Workspace <span>/</span> Overview</div><div className="top-actions"><span className="beta-pill">BETA</span><span className="date-label">{databaseStatus === "connected" ? "Database connected" : databaseStatus === "checking" ? "Connecting database…" : databaseStatus === "missing" ? "Database not configured" : "Database unavailable"}</span><div className="avatar small">M</div></div></header>
         <section className="content">
           <div className="welcome-row"><div><p className="eyebrow">YOUR PUBLISHING HQ</p><h1>Good afternoon.</h1><p className="muted">Your next video is one plan away. Let's get it scheduled.</p></div><button className="button"><Plus size={17}/> Schedule a video</button></div>
           <div className="connect-banner"><div className="youtube-icon"><Youtube size={25}/></div><div className="banner-copy"><strong>Connect your YouTube channel</strong><p>Link your channel to start planning and scheduling video releases.</p></div><button className="button button-outline">Connect channel <Link2 size={15}/></button></div>
