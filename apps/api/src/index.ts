@@ -60,13 +60,13 @@ async function authenticatedUser(authorization?: string) {
   return data.user;
 }
 
-app.get("/health", async () => ({
+await app.register(cors, {\n  origin: appUrl ? [appUrl] : false,\n  methods: ["GET", "POST", "OPTIONS"],\n  allowedHeaders: ["Authorization", "Content-Type"],\n});\n\napp.get("/health", async () => ({
   status: "ok",
   service: "metroschedule-api",
   timestamp: new Date().toISOString(),
 }));
 
-app.get("/auth/youtube/start", async (request, reply) => {
+app.post("/auth/youtube/start", async (request, reply) => {
   try {
     assertOAuthConfigured();
     const user = await authenticatedUser(request.headers.authorization);
@@ -92,7 +92,7 @@ app.get("/auth/youtube/start", async (request, reply) => {
       state,
     });
 
-    return reply.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
+    return reply.send({ authorizationUrl: `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}` });
   } catch (error) {
     request.log.error(error);
     return reply.code(500).send({ error: "Could not start YouTube authorization." });
@@ -150,7 +150,7 @@ app.get<{ Querystring: { code?: string; state?: string; error?: string } }>(
       }
 
       const channelResponse = await fetch(
-        "https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&id=&mine=true",
+        "https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true",
         { headers: { Authorization: `Bearer ${tokens.access_token}` } },
       );
       const channelPayload = await channelResponse.json() as {
@@ -231,12 +231,6 @@ app.get<{ Querystring: { code?: string; state?: string; error?: string } }>(
     }
   },
 );
-
-await app.register(cors, {
-  origin: appUrl ? [appUrl] : false,
-  methods: ["GET", "POST", "OPTIONS"],
-  allowedHeaders: ["Authorization", "Content-Type"],
-});
 
 const port = Number(process.env.PORT ?? 3001);
 const host = process.env.HOST ?? "0.0.0.0";
