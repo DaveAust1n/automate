@@ -39,3 +39,9 @@ button:disabled{opacity:.6;cursor:wait}
 .auth-terms{font-size:9px;line-height:1.6;color:#62778b;text-align:center;margin:17px 0 0}.auth-footer{position:relative;z-index:1;margin-top:0}
 @media(max-width:760px){.auth-screen{padding:22px}.auth-layout{grid-template-columns:1fr;gap:30px;padding:52px 0}.auth-intro h1{font-size:37px}.auth-description{font-size:12px;margin:15px 0 20px}.auth-feature-list{grid-template-columns:1fr 1fr;gap:12px}.auth-feature-list>div{align-items:flex-start}.auth-feature-list small{line-height:1.5}.auth-card{padding:24px}.auth-footer{font-size:8px}}
 @media(max-width:420px){.auth-feature-list{grid-template-columns:1fr}.auth-card{padding:21px}}
+
+.password-input-wrap{position:relative;width:100%;margin-bottom:9px}
+.auth-page-form .password-input-wrap input{margin-bottom:0;padding-right:48px}
+.password-visibility{position:absolute;right:7px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;border-radius:6px;background:transparent;color:#8299ad;display:grid;place-items:center;cursor:pointer}
+.password-visibility:hover{color:#55d9c2;background:#142b39}
+.password-visibility:focus-visible{outline:2px solid #35d1b6;outline-offset:2px}
