@@ -25,6 +25,7 @@ function App() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [authMessage, setAuthMessage] = useState("");
   const [connecting, setConnecting] = useState(false);
   const [connectionMessage, setConnectionMessage] = useState("");
@@ -69,6 +70,27 @@ function App() {
     }
   }
 
+
+  async function handleGoogleSignIn() {
+    if (!supabase) {
+      setAuthMessage("Authentication is not configured yet.");
+      return;
+    }
+    setGoogleLoading(true);
+    setAuthMessage("");
+    setRememberSession(true);
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: window.location.origin,
+        queryParams: { access_type: "offline", prompt: "select_account" },
+      },
+    });
+    if (error) {
+      setAuthMessage(error.message);
+      setGoogleLoading(false);
+    }
+  }
 
   async function connectYouTube() {
     if (!session?.access_token) {
@@ -127,6 +149,10 @@ function App() {
             <div className="auth-card-top"><span className="auth-card-icon"><Youtube size={20}/></span><span className="auth-card-note">FREE BETA ACCESS</span></div>
             <h2>{authMode === "signup" ? "Create your account" : "Welcome back"}</h2>
             <p className="auth-card-subtitle">{authMode === "signup" ? "Enter your email and password to get started." : "Enter your email and password to continue."}</p>
+            <button className="google-auth-button" type="button" onClick={handleGoogleSignIn} disabled={googleLoading}>
+              <span className="google-g">G</span>{googleLoading ? "Redirecting to Google…" : "Continue with Google"}
+            </button>
+            <div className="auth-divider"><span>OR CONTINUE WITH EMAIL</span></div>
             <form className="auth-page-form" onSubmit={handleAuth}>
               <label htmlFor="auth-email">Email address</label>
               <input id="auth-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" autoComplete="email" required />
