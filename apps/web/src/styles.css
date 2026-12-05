@@ -104,3 +104,6 @@ button:disabled{opacity:.6;cursor:wait}
 .ai-composer-footer .button{padding:9px 13px}
 .ai-error{margin:0;padding:10px 14px;background:#351e25;color:#ffb0b6;border-top:1px solid #61323b;font-size:11px}
 @media(max-width:650px){.ai-heading h1{font-size:25px}.ai-mode-switch{width:100%}.ai-mode-switch button{flex:1;justify-content:center;padding:10px 7px;font-size:10px}.ai-chat-panel{min-height:560px}.ai-suggestions{grid-template-columns:1fr}.ai-suggestions button{min-height:54px}.ai-empty{padding:28px 16px}.ai-transcript{padding:15px}.ai-turn{max-width:100%}.ai-composer-footer{align-items:flex-end}.ai-composer-footer>span{max-width:65%}}
+
+.auth-divider{display:flex;align-items:center;gap:12px;margin:16px 0;color:#71869a;font-size:9px;letter-spacing:1px;font-weight:700}
+.auth-divider::before,.auth-divider::after{content:"";height:1px;flex:1;background:#263b4d}
