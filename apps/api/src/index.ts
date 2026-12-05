@@ -330,12 +330,10 @@ app.post<{ Body: AiChatBody }>("/ai/chat", async (request, reply) => {
   }
 });
 
-const port = Number(process.env.PORT ?? 3001);
-const host = process.env.HOST ?? "0.0.0.0";
-
-try {
-  await app.listen({ port, host });
-} catch (error) {
-  app.log.error(error);
-  process.exit(1);
-}
+// Vercel's Fastify runtime detects this entrypoint and adapts Fastify's
+// listener to its serverless request handler. Keep startup non-blocking and
+// avoid terminating the function process on a listener error.
+const port = Number(process.env.PORT ?? 3000);
+void app.listen({ port }).catch((error) => {
+  app.log.error(error, "Fastify startup failed");
+});
