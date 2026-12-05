@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { CalendarDays, Clock3, Eye, EyeOff, LayoutDashboard, Link2, MessageCircle, Plus, Settings, Youtube } from "lucide-react";
+import { CalendarDays, Clock3, Eye, EyeOff, LayoutDashboard, Link2, MessageCircle, Plus, Settings, Youtube, Sparkles } from "lucide-react";
+import AiStudio from "./components/AiStudio";
 import { isSupabaseConfigured, setRememberSession, supabase } from "./lib/supabase";
 
 const nav = [
-  { label: "Overview", icon: LayoutDashboard, active: true },
+  { label: "Overview", icon: LayoutDashboard },
+  { label: "AI Studio", icon: Sparkles },
   { label: "Schedule", icon: CalendarDays },
   { label: "Connections", icon: Link2 },
   { label: "Settings", icon: Settings }
@@ -16,6 +18,7 @@ function App() {
     isSupabaseConfigured ? "checking" : "missing"
   );
   const [session, setSession] = useState<Session | null>(null);
+  const [activePage, setActivePage] = useState<"overview" | "ai">("overview");
   const [sessionReady, setSessionReady] = useState(false);
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signup");
   const [email, setEmail] = useState("");
@@ -166,7 +169,7 @@ function App() {
       <aside className="sidebar">
         <a className="brand" href="#"><span className="brand-mark">M</span><span>metro<span className="brand-light">schedule</span></span></a>
         <div className="workspace-label">WORKSPACE</div>
-        <nav>{nav.map(({ label, icon: Icon, active }) => <a className={active ? "nav-link active" : "nav-link"} href="#" key={label}><Icon size={18}/>{label}</a>)}</nav>
+        <nav>{nav.map(({ label, icon: Icon }) => <a className={(label === "AI Studio" ? activePage === "ai" : activePage === "overview") ? "nav-link active" : "nav-link"} href="#" key={label} onClick={(event) => { event.preventDefault(); if (label === "AI Studio") setActivePage("ai"); if (label === "Overview") setActivePage("overview"); }}><Icon size={18}/>{label}</a>)}</nav>
         <div className="sidebar-bottom"><div className="help-card"><div className="help-icon"><MessageCircle size={18}/></div><strong>Schedule by chat</strong><p>Connect WhatsApp to manage your publishing calendar with messages.</p><button className="button button-small">Connect WhatsApp</button></div><div className="profile"><div className="avatar">M</div><div><strong>{session?.user.email ?? "My workspace"}</strong><span>Free beta</span></div></div></div>
       </aside>
       <main className="main">
