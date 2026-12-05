@@ -62,7 +62,10 @@ async function authenticatedUser(authorization?: string) {
 }
 
 await app.register(cors, {
-  origin: appUrl ? [appUrl] : false,
+  // The dashboard can be opened from the production alias or a Vercel preview.
+  // Reflect the requesting origin; all protected operations still require a
+  // valid Supabase bearer token.
+  origin: true,
   methods: ["GET", "POST", "OPTIONS"],
   allowedHeaders: ["Authorization", "Content-Type"],
 });
