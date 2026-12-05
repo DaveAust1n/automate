@@ -23,8 +23,6 @@ function App() {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [authMessage, setAuthMessage] = useState("");
-  const [verificationPending, setVerificationPending] = useState(false);
-  const [resendingConfirmation, setResendingConfirmation] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [connectionMessage, setConnectionMessage] = useState("");
 
@@ -48,39 +46,24 @@ function App() {
     event.preventDefault();
     if (!supabase) return;
     setAuthMessage("");
-    setVerificationPending(false);
     setRememberSession(rememberMe);
     const result = authMode === "signup"
-      ? await supabase.auth.signUp({
-          email,
-          password,
-          options: { emailRedirectTo: window.location.origin },
-        })
+      ? await supabase.auth.signUp({ email, password })
       : await supabase.auth.signInWithPassword({ email, password });
 
     if (result.error) {
       if (result.error.message.toLowerCase().includes("email not confirmed")) {
-        setVerificationPending(true);
-        setAuthMessage("Your email address is not verified yet. Check your inbox or request another confirmation email.");
+        setAuthMessage("Email confirmation is still enabled in Supabase. Disable Confirm Email in Authentication settings to allow immediate sign-in.");
       } else {
         setAuthMessage(result.error.message);
       }
       return;
     }
     if (authMode === "signup" && !result.data.session) {
-      setVerificationPending(true);
-      setAuthMessage("Account created. Check your inbox for the confirmation link. You must verify your email before signing in.");
+      setAuthMessage("Account created, but Supabase is still requiring email confirmation. Disable Confirm Email in Supabase to enable immediate access.");
     } else {
-      setAuthMessage("Signed in successfully.");
+      setAuthMessage(authMode === "signup" ? "Account created. You're signed in." : "Signed in successfully.");
     }
-  }
-
-  async function resendConfirmation() {
-    if (!supabase || !email) return;
-    setResendingConfirmation(true);
-    const { error } = await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: window.location.origin } });
-    setAuthMessage(error ? error.message : "A new confirmation email has been sent. Check your inbox and spam folder.");
-    setResendingConfirmation(false);
   }
 
   async function connectYouTube() {
@@ -149,8 +132,7 @@ function App() {
               <button className="button auth-submit" type="submit">{authMode === "signup" ? "Create account" : "Sign in"} <span>→</span></button>
             </form>
             {authMessage && <p className="auth-message auth-page-message" role="status">{authMessage}</p>}
-            {verificationPending && <button className="auth-toggle" type="button" onClick={resendConfirmation} disabled={resendingConfirmation || !email}>{resendingConfirmation ? "Sending…" : "Resend confirmation email"}</button>}
-            <div className="auth-switch">{authMode === "signup" ? "Already have an account?" : "New to MetroSchedule?"} <button type="button" onClick={() => { setAuthMode(authMode === "signup" ? "signin" : "signup"); setAuthMessage(""); setVerificationPending(false); }}>{authMode === "signup" ? "Sign in" : "Create an account"}</button></div>
+            <div className="auth-switch">{authMode === "signup" ? "Already have an account?" : "New to MetroSchedule?"} <button type="button" onClick={() => { setAuthMode(authMode === "signup" ? "signin" : "signup"); setAuthMessage(""); }}>{authMode === "signup" ? "Sign in" : "Create an account"}</button></div>
             <p className="auth-terms">Only connect YouTube channels you own or are authorised to manage.</p>
           </section>
         </section>
