@@ -45,3 +45,11 @@ button:disabled{opacity:.6;cursor:wait}
 .password-visibility{position:absolute;right:7px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;border-radius:6px;background:transparent;color:#8299ad;display:grid;place-items:center;cursor:pointer}
 .password-visibility:hover{color:#55d9c2;background:#142b39}
 .password-visibility:focus-visible{outline:2px solid #35d1b6;outline-offset:2px}
+
+/* Password field controls */
+.auth-page-form .password-input-wrap{margin:0 0 9px;}
+.auth-page-form .password-input-wrap input{padding-right:48px;margin:0;}
+.password-visibility{right:8px;top:50%;transform:translateY(-50%);z-index:2;}
+.remember-row{display:flex;align-items:center;gap:9px;width:max-content;margin:0 0 5px;color:#9cafc1;font-size:11px;cursor:pointer;user-select:none;}
+.remember-row input{appearance:auto;width:14px;height:14px;margin:0;accent-color:#35d1b6;cursor:pointer;}
+.remember-row span{line-height:1;}
