@@ -24,6 +24,7 @@ function App() {
   const [rememberMe, setRememberMe] = useState(true);
   const [authMessage, setAuthMessage] = useState("");
   const [connecting, setConnecting] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [connectionMessage, setConnectionMessage] = useState("");
 
   useEffect(() => {
@@ -63,6 +64,20 @@ function App() {
       setAuthMessage("Account created, but Supabase is still requiring email confirmation. Disable Confirm Email in Supabase to enable immediate access.");
     } else {
       setAuthMessage(authMode === "signup" ? "Account created. You're signed in." : "Signed in successfully.");
+    }
+  }
+
+  async function signInWithGoogle() {
+    if (!supabase) return;
+    setGoogleLoading(true);
+    setAuthMessage("");
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: window.location.origin },
+    });
+    if (error) {
+      setAuthMessage(error.message);
+      setGoogleLoading(false);
     }
   }
 
@@ -123,6 +138,11 @@ function App() {
             <div className="auth-card-top"><span className="auth-card-icon"><Youtube size={20}/></span><span className="auth-card-note">FREE BETA ACCESS</span></div>
             <h2>{authMode === "signup" ? "Create your account" : "Welcome back"}</h2>
             <p className="auth-card-subtitle">{authMode === "signup" ? "Start organising your YouTube workflow." : "Sign in to continue to your workspace."}</p>
+            <button className="google-auth-button" type="button" onClick={signInWithGoogle} disabled={googleLoading}>
+              <span className="google-g" aria-hidden="true">G</span>
+              {googleLoading ? "Connecting to Google…" : "Continue with Google"}
+            </button>
+            <div className="auth-divider"><span>OR CONTINUE WITH EMAIL</span></div>
             <form className="auth-page-form" onSubmit={handleAuth}>
               <label htmlFor="auth-email">Email address</label>
               <input id="auth-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" autoComplete="email" required />
