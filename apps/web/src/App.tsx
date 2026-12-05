@@ -89,8 +89,6 @@ function App() {
 
   const youtubeResult = new URLSearchParams(window.location.search).get("youtube");
 
-  const youtubeResult = new URLSearchParams(window.location.search).get("youtube");
-
   if (!sessionReady) {
     return <div className="auth-loading"><span className="brand-mark">M</span><p>Preparing your workspace…</p></div>;
   }
