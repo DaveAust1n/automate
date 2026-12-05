@@ -61,8 +61,8 @@ function dashboardOriginFromState(state: string) {
     const parsed = new URL(origin);
     const configured = new URL(appUrl!);
     const allowedVercelOrigin = parsed.protocol === "https:" &&
-      parsed.hostname.startsWith("metroschedule-") &&
-      parsed.hostname.endsWith(".vercel.app");
+      (parsed.hostname === "metroschedule.vercel.app" ||
+        (parsed.hostname.startsWith("metroschedule-") && parsed.hostname.endsWith(".vercel.app")));
     return parsed.origin === origin &&
       (parsed.origin === configured.origin || allowedVercelOrigin)
       ? parsed.origin
