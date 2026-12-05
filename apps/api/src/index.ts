@@ -53,6 +53,25 @@ function callbackUri() {
   return `${apiPublicUrl}/auth/youtube/callback`;
 }
 
+function dashboardOriginFromState(state: string) {
+  const encodedOrigin = state.split(".").at(-1);
+  if (!encodedOrigin) return appUrl!;
+  try {
+    const origin = Buffer.from(encodedOrigin, "base64url").toString("utf8");
+    const parsed = new URL(origin);
+    const configured = new URL(appUrl!);
+    const allowedVercelOrigin = parsed.protocol === "https:" &&
+      parsed.hostname.startsWith("metroschedule-") &&
+      parsed.hostname.endsWith(".vercel.app");
+    return parsed.origin === origin &&
+      (parsed.origin === configured.origin || allowedVercelOrigin)
+      ? parsed.origin
+      : configured.origin;
+  } catch {
+    return appUrl!;
+  }
+}
+
 async function authenticatedUser(authorization?: string) {
   if (!authorization?.startsWith("Bearer ") || !publicSupabase) return null;
   const token = authorization.slice("Bearer ".length);
@@ -82,7 +101,8 @@ app.post("/auth/youtube/start", async (request, reply) => {
     const user = await authenticatedUser(request.headers.authorization);
     if (!user) return reply.code(401).send({ error: "Sign in to MetroSchedule before connecting YouTube." });
 
-    const state = randomBytes(32).toString("hex");
+    const requestOrigin = request.headers.origin ?? appUrl!;
+    const state = `${randomBytes(32).toString("hex")}.${Buffer.from(requestOrigin).toString("base64url")}`;
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
     const { error } = await adminSupabase!.from("youtube_oauth_states").insert({
       state,
@@ -128,9 +148,10 @@ app.get<{ Querystring: { code?: string; state?: string; error?: string } }>(
       if (stateError || !stateRecord) {
         return reply.code(400).send({ error: "Authorization expired or state was already used. Please try again." });
       }
+      const dashboardOrigin = dashboardOriginFromState(state);
 
       if (providerError) {
-        return reply.redirect(`${appUrl}/?youtube=error`);
+        return reply.redirect(`${dashboardOrigin}/?youtube=error`);
       }
       if (!code) return reply.code(400).send({ error: "Google did not return an authorization code." });
 
@@ -156,7 +177,7 @@ app.get<{ Querystring: { code?: string; state?: string; error?: string } }>(
       };
       if (!tokenResponse.ok || !tokens.access_token) {
         request.log.error({ status: tokenResponse.status, error: tokens.error }, "Google token exchange failed");
-        return reply.redirect(`${appUrl}/?youtube=error`);
+        return reply.redirect(`${dashboardOrigin}/?youtube=error`);
       }
 
       const channelResponse = await fetch(
@@ -172,7 +193,7 @@ app.get<{ Querystring: { code?: string; state?: string; error?: string } }>(
       };
       if (!channelResponse.ok || !channelPayload.items?.length) {
         request.log.error({ status: channelResponse.status }, "YouTube channel lookup failed");
-        return reply.redirect(`${appUrl}/?youtube=channel-error`);
+        return reply.redirect(`${dashboardOrigin}/?youtube=channel-error`);
       }
 
       const channel = channelPayload.items[0]!;
@@ -183,7 +204,7 @@ app.get<{ Querystring: { code?: string; state?: string; error?: string } }>(
         .maybeSingle();
       if (existingError) throw existingError;
       if (existingChannel && existingChannel.user_id !== stateRecord.user_id) {
-        return reply.redirect(`${appUrl}/?youtube=already-linked`);
+        return reply.redirect(`${dashboardOrigin}/?youtube=already-linked`);
       }
 
       const { data: savedChannel, error: channelError } = await adminSupabase!
@@ -217,7 +238,7 @@ app.get<{ Querystring: { code?: string; state?: string; error?: string } }>(
         ? encryptToken(tokens.refresh_token)
         : previousTokens?.refresh_token_ciphertext;
       if (!refreshToken) {
-        return reply.redirect(`${appUrl}/?youtube=reauthorize`);
+        return reply.redirect(`${dashboardOrigin}/?youtube=reauthorize`);
       }
 
       const { error: tokenError } = await adminSupabase!
@@ -234,10 +255,10 @@ app.get<{ Querystring: { code?: string; state?: string; error?: string } }>(
         }, { onConflict: "channel_id" });
       if (tokenError) throw tokenError;
 
-      return reply.redirect(`${appUrl}/?youtube=connected`);
+      return reply.redirect(`${dashboardOrigin}/?youtube=connected`);
     } catch (error) {
       request.log.error(error, "YouTube OAuth callback failed");
-      return reply.redirect(`${appUrl}/?youtube=error`);
+      return reply.redirect(`${dashboardOrigin}/?youtube=error`);
     }
   },
 );
