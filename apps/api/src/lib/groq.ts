@@ -16,7 +16,7 @@ const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
  */
 export async function askGroq(messages: GroqMessage[]): Promise<string> {
   const apiKey = process.env.GROQ_API_KEY;
-  const model = process.env.GROQ_MODEL;
+  const model = process.env.GROQ_MODEL ?? "llama-3.3-70b-versatile";
 
   if (!apiKey) throw new Error("GROQ_API_KEY is not configured.");
   if (!model) throw new Error("GROQ_MODEL is not configured.");
