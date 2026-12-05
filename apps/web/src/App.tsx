@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { CalendarDays, Clock3, Eye, EyeOff, LayoutDashboard, Link2, MessageCircle, Plus, Settings, Youtube } from "lucide-react";
-import { isSupabaseConfigured, supabase } from "./lib/supabase";
+import { isSupabaseConfigured, setRememberSession, supabase } from "./lib/supabase";
 
 const nav = [
   { label: "Overview", icon: LayoutDashboard, active: true },
@@ -21,6 +21,7 @@ function App() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
   const [authMessage, setAuthMessage] = useState("");
   const [connecting, setConnecting] = useState(false);
   const [connectionMessage, setConnectionMessage] = useState("");
@@ -45,6 +46,7 @@ function App() {
     event.preventDefault();
     if (!supabase) return;
     setAuthMessage("");
+    setRememberSession(rememberMe);
     const result = authMode === "signup"
       ? await supabase.auth.signUp({ email, password })
       : await supabase.auth.signInWithPassword({ email, password });
@@ -122,6 +124,7 @@ function App() {
               <input id="auth-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" autoComplete="email" required />
               <div className="password-label"><label htmlFor="auth-password">Password</label>{authMode === "signup" && <span>At least 8 characters</span>}</div>
               <div className="password-input-wrap"><input id="auth-password" type={showPassword ? "text" : "password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" autoComplete={authMode === "signup" ? "new-password" : "current-password"} minLength={8} required /><button className="password-visibility" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide password" : "Show password"} title={showPassword ? "Hide password" : "Show password"}>{showPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></div>
+              {authMode === "signin" && <label className="remember-row"><input type="checkbox" checked={rememberMe} onChange={(event) => setRememberMe(event.target.checked)} /> <span>Remember me</span></label>}
               <button className="button auth-submit" type="submit">{authMode === "signup" ? "Create account" : "Sign in"} <span>→</span></button>
             </form>
             {authMessage && <p className="auth-message auth-page-message">{authMessage}</p>}
