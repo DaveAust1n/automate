@@ -258,7 +258,8 @@ app.get<{ Querystring: { code?: string; state?: string; error?: string } }>(
       return reply.redirect(`${dashboardOrigin}/?youtube=connected`);
     } catch (error) {
       request.log.error(error, "YouTube OAuth callback failed");
-      return reply.redirect(`${dashboardOrigin}/?youtube=error`);
+      const fallbackOrigin = request.query.state ? dashboardOriginFromState(request.query.state) : appUrl!;
+      return reply.redirect(`${fallbackOrigin}/?youtube=error`);
     }
   },
 );
