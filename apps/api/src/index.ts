@@ -2,7 +2,7 @@ import Fastify from "fastify";
 import cors from "@fastify/cors";
 import { createClient } from "@supabase/supabase-js";
 import { randomBytes } from "node:crypto";
-import { encryptToken } from "./lib/google-oauth.js";
+import { decryptToken, encryptToken } from "./lib/google-oauth.js";
 import { askGroq } from "./lib/groq.js";
 
 const app = Fastify({ logger: true, trustProxy: true });
@@ -264,6 +264,134 @@ app.get<{ Querystring: { code?: string; state?: string; error?: string } }>(
   },
 );
 
+
+
+type GoogleTokenResponse = { access_token?: string; expires_in?: number; error?: string };
+function isoDurationSeconds(value?: string): number | null {
+  if (!value) return null;
+  const match = value.match(/PT(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)S)?/);
+  if (!match) return null;
+  return Number(match[1] ?? 0) * 3600 + Number(match[2] ?? 0) * 60 + Number(match[3] ?? 0);
+}
+async function youtubeJson(url: string, accessToken: string) {
+  const response = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
+  const payload = await response.json() as Record<string, any>;
+  if (!response.ok) {
+    const message = payload.error?.message ?? `YouTube API returned HTTP ${response.status}`;
+    throw new Error(message);
+  }
+  return payload;
+}
+app.post("/youtube/sync", async (request, reply) => {
+  try {
+    assertOAuthConfigured();
+    const user = await authenticatedUser(request.headers.authorization);
+    if (!user) return reply.code(401).send({ error: "Sign in before syncing your YouTube channel." });
+    const { data: channel, error: channelError } = await adminSupabase!
+      .from("youtube_channels").select("*").eq("user_id", user.id)
+      .order("connected_at", { ascending: false }).limit(1).maybeSingle();
+    if (channelError) throw channelError;
+    if (!channel) return reply.code(404).send({ error: "No connected YouTube channel found." });
+    const { data: stored, error: tokenError } = await adminSupabase!
+      .from("youtube_oauth_tokens").select("refresh_token_ciphertext")
+      .eq("channel_id", channel.id).single();
+    if (tokenError || !stored?.refresh_token_ciphertext) throw new Error("YouTube refresh token is missing. Reconnect your channel.");
+    const refreshToken = decryptToken(stored.refresh_token_ciphertext);
+    const refreshResponse = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ client_id: googleClientId!, client_secret: googleClientSecret!, refresh_token: refreshToken, grant_type: "refresh_token" }),
+    });
+    const refreshed = await refreshResponse.json() as GoogleTokenResponse;
+    if (!refreshResponse.ok || !refreshed.access_token) throw new Error(refreshed.error ?? "Google could not refresh the YouTube connection.");
+    const accessToken = refreshed.access_token;
+    await adminSupabase!.from("youtube_oauth_tokens").update({
+      access_token_ciphertext: encryptToken(accessToken),
+      expires_at: new Date(Date.now() + (refreshed.expires_in ?? 3600) * 1000).toISOString(),
+      updated_at: new Date().toISOString(),
+    }).eq("channel_id", channel.id);
+
+    const channelData = await youtubeJson("https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics,contentDetails&mine=true", accessToken);
+    const ownChannel = channelData.items?.[0];
+    if (!ownChannel) throw new Error("Google returned no channel for this authorised account.");
+    const uploadPlaylist = ownChannel.contentDetails?.relatedPlaylists?.uploads;
+    let imported = 0;
+    if (uploadPlaylist) {
+      let pageToken = "";
+      for (let page = 0; page < 20; page++) {
+        const params = new URLSearchParams({ part: "snippet,contentDetails,status", playlistId: uploadPlaylist, maxResults: "50" });
+        if (pageToken) params.set("pageToken", pageToken);
+        const playlist = await youtubeJson("https://www.googleapis.com/youtube/v3/playlistItems?" + params, accessToken);
+        const ids = (playlist.items ?? []).map((item: any) => item.contentDetails?.videoId).filter(Boolean) as string[];
+        for (let offset = 0; offset < ids.length; offset += 50) {
+          const videoParams = new URLSearchParams({ part: "snippet,contentDetails,statistics,status", id: ids.slice(offset, offset + 50).join(",") });
+          const videoData = await youtubeJson("https://www.googleapis.com/youtube/v3/videos?" + videoParams, accessToken);
+          const rows = (videoData.items ?? []).map((v: any) => ({
+            channel_id: channel.id, youtube_video_id: v.id,
+            title: v.snippet?.title ?? "Untitled video", description: v.snippet?.description ?? null,
+            thumbnail_url: v.snippet?.thumbnails?.high?.url ?? v.snippet?.thumbnails?.medium?.url ?? null,
+            published_at: v.snippet?.publishedAt ?? null,
+            duration_seconds: isoDurationSeconds(v.contentDetails?.duration),
+            privacy_status: v.status?.privacyStatus ?? null,
+            view_count: v.statistics?.viewCount ? Number(v.statistics.viewCount) : 0,
+            like_count: v.statistics?.likeCount ? Number(v.statistics.likeCount) : null,
+            comment_count: v.statistics?.commentCount ? Number(v.statistics.commentCount) : null,
+            last_synced_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+          }));
+          if (rows.length) {
+            const { error } = await adminSupabase!.from("youtube_videos").upsert(rows, { onConflict: "youtube_video_id" });
+            if (error) throw error;
+            imported += rows.length;
+          }
+        }
+        pageToken = playlist.nextPageToken ?? "";
+        if (!pageToken) break;
+      }
+    }
+
+    const end = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const start = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000);
+    const day = (d: Date) => d.toISOString().slice(0, 10);
+    const analyticsParams = new URLSearchParams({
+      ids: "channel==MINE", startDate: day(start), endDate: day(end), dimensions: "day",
+      metrics: "views,estimatedMinutesWatched,averageViewDuration,subscribersGained,subscribersLost,likes,comments,shares,impressions,impressionClickThroughRate",
+      sort: "day", maxResults: "365",
+    });
+    let analyticsRows = 0;
+    try {
+      const report = await youtubeJson("https://youtubeanalytics.googleapis.com/v2/reports?" + analyticsParams, accessToken);
+      const rows = (report.rows ?? []).map((r: any[]) => ({
+        channel_id: channel.id, report_date: r[0], views: r[1], estimated_minutes_watched: r[2],
+        average_view_duration_seconds: r[3], subscribers_gained: r[4], subscribers_lost: r[5],
+        likes: r[6], comments: r[7], shares: r[8], impressions: r[9], impressions_ctr: r[10],
+        dimensions: {}, created_at: new Date().toISOString(),
+      }));
+      if (rows.length) {
+        const { error } = await adminSupabase!.from("channel_analytics_daily").upsert(rows, { onConflict: "channel_id,report_date,dimensions" });
+        if (error) throw error;
+        analyticsRows = rows.length;
+      }
+    } catch (error) {
+      request.log.warn({ err: error }, "YouTube Analytics sync unavailable; video import can still succeed");
+    }
+
+    const { error: updateError } = await adminSupabase!.from("youtube_channels").update({
+      title: ownChannel.snippet?.title ?? channel.title,
+      description: ownChannel.snippet?.description ?? null,
+      handle: ownChannel.snippet?.customUrl ?? channel.handle,
+      custom_url: ownChannel.snippet?.customUrl ?? channel.custom_url,
+      thumbnail_url: ownChannel.snippet?.thumbnails?.high?.url ?? ownChannel.snippet?.thumbnails?.default?.url ?? channel.thumbnail_url,
+      subscriber_count: Number(ownChannel.statistics?.subscriberCount ?? 0),
+      video_count: Number(ownChannel.statistics?.videoCount ?? imported),
+      view_count: Number(ownChannel.statistics?.viewCount ?? 0),
+      last_synced_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+    }).eq("id", channel.id);
+    if (updateError) throw updateError;
+    return reply.send({ success: true, channel: ownChannel.snippet?.title ?? channel.title, videosImported: imported, analyticsDaysSynced: analyticsRows, analyticsStatus: analyticsRows ? "synced" : "no_rows_or_unavailable" });
+  } catch (error) {
+    request.log.error(error, "YouTube data sync failed");
+    return reply.code(502).send({ error: error instanceof Error ? error.message : "YouTube sync failed." });
+  }
+});
 
 type AiChatBody = {
   message?: string;
