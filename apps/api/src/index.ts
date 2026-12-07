@@ -41,6 +41,7 @@ const adminSupabase = supabaseUrl && supabaseServiceRoleKey
 const YOUTUBE_SCOPES = [
   "https://www.googleapis.com/auth/youtube.readonly",
   "https://www.googleapis.com/auth/yt-analytics.readonly",
+  "https://www.googleapis.com/auth/youtube.upload",
 ];
 
 function assertOAuthConfigured() {
