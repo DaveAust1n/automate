@@ -113,13 +113,21 @@ async function uploadChunks(job: Job, token: string, sessionUrl: string) {
   if (!source.ok || !source.body) throw new Error(`Could not read the stored video (HTTP ${source.status}).`);
   const reader = source.body.getReader();
   let offset = Number(job.upload_offset ?? 0);
+  let skipBytes = offset;
   let pending = Buffer.alloc(0);
   let videoId: string | null = null;
 
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
-    pending = Buffer.concat([pending, Buffer.from(value)]);
+    let incoming = Buffer.from(value);
+    if (skipBytes > 0) {
+      const skipped = Math.min(skipBytes, incoming.length);
+      incoming = incoming.subarray(skipped);
+      skipBytes -= skipped;
+      if (!incoming.length) continue;
+    }
+    pending = Buffer.concat([pending, incoming]);
     while (pending.length >= chunkSize) {
       const chunk = pending.subarray(0, chunkSize);
       pending = pending.subarray(chunkSize);
