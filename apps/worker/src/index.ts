@@ -98,7 +98,7 @@ async function createUploadSession(job: Job, token: string) {
 }
 async function saveOffset(job: Job, offset: number) {
   const { error } = await db.from("publishing_schedule").update({
-    upload_offset: offset, updated_at: new Date().toISOString(),
+    upload_offset: offset, started_at: new Date().toISOString(), updated_at: new Date().toISOString(),
   }).eq("id", job.id).eq("worker_lock_id", workerId);
   if (error) throw error;
 }
@@ -243,11 +243,18 @@ async function processJob(job: Job) {
   }
 }
 async function tick() {
+  const tooLate = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+  const { error: lateError } = await db.from("publishing_schedule").update({
+    status: "failed",
+    error_message: "The worker did not begin this upload at least 15 minutes before its scheduled release. Reschedule the video.",
+    updated_at: new Date().toISOString(),
+  }).eq("status", "queued").lte("scheduled_for", tooLate);
+  if (lateError) throw lateError;
   const { data: jobs, error } = await db.rpc("claim_due_youtube_publications", {
     p_worker_id: workerId, p_limit: 2,
   });
   if (error) throw error;
-  for (const job of (jobs ?? []) as Job[]) await processJob(job);
+  await Promise.all(((jobs ?? []) as Job[]).map(job => processJob(job)));
 }
 async function main() {
   console.info(`[${service}] Started as ${workerId}; polling every ${pollMs}ms.`);
