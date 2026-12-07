@@ -117,6 +117,28 @@ async function uploadChunks(job: Job, token: string, sessionUrl: string) {
   let pending = Buffer.alloc(0);
   let videoId: string | null = null;
 
+  const probe = await fetch(sessionUrl, {
+    method: "PUT",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Length": "0",
+      "Content-Range": `bytes */${job.video_size_bytes}`,
+    },
+  });
+  if (probe.status === 200 || probe.status === 201) {
+    const payload = await probe.json() as { id?: string };
+    if (payload.id) return payload.id;
+  } else if (probe.status === 404 || probe.status === 410) {
+    throw new Error("YouTube resumable upload session expired.");
+  } else if (probe.status === 308) {
+    const range = probe.headers.get("range");
+    offset = range ? Number(range.match(/-(\\d+)$/)?.[1] ?? -1) + 1 : 0;
+    skipBytes = offset;
+    await saveOffset(job, offset);
+  } else if (!probe.ok) {
+    throw new Error(`Could not resume YouTube upload (${probe.status}): ${await probe.text()}`);
+  }
+
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
@@ -185,8 +207,20 @@ async function processJob(job: Job) {
     const remaining = new Date(job.scheduled_for).getTime() - Date.now();
     if (remaining <= 15 * 60 * 1000) throw new Error("This job was picked too close to its scheduled time. Reschedule it at least 20 minutes ahead.");
     const token = await refreshAccessToken(job);
-    const sessionUrl = job.youtube_upload_session_url ?? await createUploadSession(job, token);
-    const videoId = await uploadChunks(job, token, sessionUrl);
+    let sessionUrl = job.youtube_upload_session_url ?? await createUploadSession(job, token);
+    let videoId: string;
+    try {
+      videoId = await uploadChunks(job, token, sessionUrl);
+    } catch (uploadError) {
+      const message = uploadError instanceof Error ? uploadError.message : String(uploadError);
+      if (!message.includes("session expired")) throw uploadError;
+      const { error: resetError } = await db.from("publishing_schedule").update({
+        youtube_upload_session_url: null, upload_offset: 0, updated_at: new Date().toISOString(),
+      }).eq("id", job.id).eq("worker_lock_id", workerId);
+      if (resetError) throw resetError;
+      sessionUrl = await createUploadSession({ ...job, upload_offset: 0 }, token);
+      videoId = await uploadChunks({ ...job, upload_offset: 0 }, token, sessionUrl);
+    }
     const { error } = await db.from("publishing_schedule").update({
       status: "scheduled", youtube_video_id: videoId, upload_offset: job.video_size_bytes,
       completed_at: new Date().toISOString(), worker_lock_id: null,
