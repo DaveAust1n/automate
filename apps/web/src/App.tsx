@@ -171,4 +171,6 @@ function App() {
     );
   }
 
-  return <Dashboard session={session} databaseStatus={databaseStatus} youtubeResult={youtubeResult}/>;\n}\nexport default App;\n
+  return <Dashboard session={session} databaseStatus={databaseStatus} youtubeResult={youtubeResult}/>;
+}
+export default App;
