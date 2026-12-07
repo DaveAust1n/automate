@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { CalendarDays, Clock3, Eye, EyeOff, LayoutDashboard, Link2, MessageCircle, Plus, Settings, Youtube, Sparkles } from "lucide-react";
-import AiStudio from "./components/AiStudio";
+import Dashboard from "./components/Dashboard";
 import { isSupabaseConfigured, setRememberSession, supabase } from "./lib/supabase";
 
 const nav = [
@@ -171,38 +171,4 @@ function App() {
     );
   }
 
-  return (
-    <div className="shell">
-      <aside className="sidebar">
-        <a className="brand" href="#"><span className="brand-mark">M</span><span>metro<span className="brand-light">schedule</span></span></a>
-        <div className="workspace-label">WORKSPACE</div>
-        <nav>{nav.map(({ label, icon: Icon }) => <a className={(label === "AI Studio" ? activePage === "ai" : activePage === "overview") ? "nav-link active" : "nav-link"} href="#" key={label} onClick={(event) => { event.preventDefault(); if (label === "AI Studio") setActivePage("ai"); if (label === "Overview") setActivePage("overview"); }}><Icon size={18}/>{label}</a>)}</nav>
-        <div className="sidebar-bottom"><div className="help-card"><div className="help-icon"><MessageCircle size={18}/></div><strong>Schedule by chat</strong><p>Connect WhatsApp to manage your publishing calendar with messages.</p><button className="button button-small">Connect WhatsApp</button></div><div className="profile"><div className="avatar">M</div><div><strong>{session?.user.email ?? "My workspace"}</strong><span>Free beta</span></div></div></div>
-      </aside>
-      <main className="main">
-        <header className="topbar"><div className="breadcrumb">Workspace <span>/</span> Overview</div><div className="top-actions"><span className="beta-pill">BETA</span><span className="date-label">{databaseStatus === "connected" ? "Database connected" : databaseStatus === "checking" ? "Connecting database…" : databaseStatus === "missing" ? "Database not configured" : "Database unavailable"}</span><div className="avatar small">M</div></div></header>
-        <section className="content">
-          <div className="welcome-row"><div><p className="eyebrow">YOUR PUBLISHING HQ</p><h1>Good afternoon.</h1><p className="muted">Your next video is one plan away. Let's get it scheduled.</p></div><button className="button"><Plus size={17}/> Schedule a video</button></div>
-          <div className="connect-banner"><div className="youtube-icon"><Youtube size={25}/></div><div className="banner-copy"><strong>{session ? "Connect your YouTube channel" : "Create your MetroSchedule account"}</strong><p>{session ? "Authorise your channel to load your videos and analytics." : "Sign in or create an account before connecting your YouTube channel."}</p></div>
-            {session ? <button className="button button-outline" onClick={connectYouTube} disabled={connecting}>{connecting ? "Connecting…" : "Connect channel"} <Link2 size={15}/></button> :
-              <form className="auth-form" onSubmit={handleAuth}>
-                <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email address" autoComplete="email" required />
-                <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Password (8+ characters)" autoComplete={authMode === "signup" ? "new-password" : "current-password"} minLength={8} required />
-                <button className="button" type="submit">{authMode === "signup" ? "Create account" : "Sign in"}</button>
-                <button className="auth-toggle" type="button" onClick={() => { setAuthMode(authMode === "signup" ? "signin" : "signup"); setAuthMessage(""); }}>{authMode === "signup" ? "Already registered? Sign in" : "New here? Create an account"}</button>
-                {authMessage && <span className="auth-message">{authMessage}</span>}
-              </form>}
-            {connectionMessage && <p className="auth-message">{connectionMessage}</p>}
-          </div>
-          {youtubeResult && <p className="connection-result">{youtubeResult === "connected" ? "YouTube channel connected successfully." : `YouTube connection status: ${youtubeResult}. You can try again from this page.`}</p>}
-          <div className="section-heading"><div><h2>At a glance</h2><p className="muted">Your publishing activity</p></div><span className="date-label">This month</span></div>
-          <div className="stats-grid"><article className="stat-card"><span>Scheduled videos</span><strong>—</strong><small>Connect YouTube to get started</small></article><article className="stat-card"><span>Published this month</span><strong>—</strong><small>Your recent uploads will appear here</small></article><article className="stat-card"><span>Next publish</span><strong className="stat-empty">Nothing yet</strong><small><Clock3 size={13}/> Your upcoming release</small></article></div>
-          <div className="section-heading schedule-heading"><div><h2>Upcoming schedule</h2><p className="muted">Your next scheduled YouTube releases</p></div><a href="#">View calendar <span>→</span></a></div>
-          <div className="empty-state"><div className="empty-icon"><CalendarDays size={25}/></div><h3>Your calendar is clear</h3><p>Once you schedule a video, it will show up here. Connect your YouTube channel to begin.</p><button className="button button-outline"><Plus size={16}/> Create your first schedule</button></div>
-          <footer>METROSCHEDULE <span>·</span> YOUR CHANNEL. YOUR SCHEDULE. JUST WHATSAPP.</footer>
-        </section>
-      </main>
-    </div>
-  );
-}
-export default App;
+  return <Dashboard session={session} databaseStatus={databaseStatus} youtubeResult={youtubeResult}/>;\n}\nexport default App;\n
