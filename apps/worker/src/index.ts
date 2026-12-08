@@ -10,13 +10,9 @@ const clientSecret = process.env.YOUTUBE_CLIENT_SECRET;
 const pollMs = Math.max(5000, Number(process.env.WORKER_POLL_MS ?? 15000));
 const chunkSize = 8 * 1024 * 1024;
 
-if (!supabaseUrl || !serviceKey || !encryptionKeyHex || !clientId || !clientSecret) {
-  throw new Error("Worker configuration is incomplete. Set SUPABASE_URL, SUPABASE_SECRET_KEY, TOKEN_ENCRYPTION_KEY, YOUTUBE_CLIENT_ID and YOUTUBE_CLIENT_SECRET.");
+if (!supabaseUrl || !serviceKey || !clientId || !clientSecret || !apiPublicUrl) {
+  throw new Error("Worker configuration is incomplete. Set SUPABASE_URL, SUPABASE_SECRET_KEY, YOUTUBE_CLIENT_ID and YOUTUBE_CLIENT_SECRET.");
 }
-if (!/^[a-fA-F0-9]{64}$/.test(encryptionKeyHex)) {
-  throw new Error("TOKEN_ENCRYPTION_KEY must be a 32-byte hex value.");
-}
-const key = Buffer.from(encryptionKeyHex, "hex");
 const db = createClient(supabaseUrl, serviceKey, {
   auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
 });
