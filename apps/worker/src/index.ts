@@ -1,10 +1,10 @@
 import { createClient } from "@supabase/supabase-js";
-import { createDecipheriv, createCipheriv, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 
 const service = "metroschedule-worker";
 const supabaseUrl = process.env.SUPABASE_URL;
 const serviceKey = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
-const encryptionKeyHex = process.env.TOKEN_ENCRYPTION_KEY;
+const apiPublicUrl = (process.env.API_PUBLIC_URL ?? "https://metroschedule-api-metro-devops-s-projects.vercel.app").replace(/\/$/, "");
 const clientId = process.env.YOUTUBE_CLIENT_ID;
 const clientSecret = process.env.YOUTUBE_CLIENT_SECRET;
 const pollMs = Math.max(5000, Number(process.env.WORKER_POLL_MS ?? 15000));
@@ -32,39 +32,20 @@ type Job = {
   upload_offset: number; worker_lock_id: string | null;
 };
 
-function decryptToken(value: string) {
-  const [iv, tag, ciphertext] = value.split(".");
-  if (!iv || !tag || !ciphertext) throw new Error("Stored YouTube refresh token is malformed.");
-  const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(iv, "base64url"));
-  decipher.setAuthTag(Buffer.from(tag, "base64url"));
-  return Buffer.concat([decipher.update(Buffer.from(ciphertext, "base64url")), decipher.final()]).toString("utf8");
-}
-function encryptToken(value: string) {
-  const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", key, iv);
-  const ciphertext = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
-  return [iv, cipher.getAuthTag(), ciphertext].map(part => part.toString("base64url")).join(".");
-}
 async function refreshAccessToken(job: Job) {
-  const { data: stored, error } = await db.from("youtube_oauth_tokens")
-    .select("refresh_token_ciphertext").eq("channel_id", job.channel_id).single();
-  if (error || !stored?.refresh_token_ciphertext) throw new Error("YouTube refresh token is missing. Reconnect the channel.");
-  const response = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: clientId!, client_secret: clientSecret!,
-      refresh_token: decryptToken(stored.refresh_token_ciphertext), grant_type: "refresh_token",
-    }),
+  const response = await fetch(`${apiPublicUrl}/internal/youtube/access-token`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${serviceKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ channelId: job.channel_id }),
   });
-  const body = await response.json() as { access_token?: string; expires_in?: number; error?: string };
-  if (!response.ok || !body.access_token) throw new Error(body.error ?? "Google token refresh failed.");
-  const { error: saveError } = await db.from("youtube_oauth_tokens").update({
-    access_token_ciphertext: encryptToken(body.access_token),
-    expires_at: new Date(Date.now() + (body.expires_in ?? 3600) * 1000).toISOString(),
-    updated_at: new Date().toISOString(),
-  }).eq("channel_id", job.channel_id);
-  if (saveError) throw saveError;
-  return body.access_token;
+  const body = await response.json() as { accessToken?: string; expiresIn?: number; error?: string };
+  if (!response.ok || !body.accessToken) {
+    throw new Error(body.error ?? `API token refresh failed (HTTP ${response.status}).`);
+  }
+  return body.accessToken;
 }
 async function createUploadSession(job: Job, token: string) {
   const publishAt = new Date(job.scheduled_for).toISOString();
