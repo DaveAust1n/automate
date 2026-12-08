@@ -1,7 +1,7 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import { createClient } from "@supabase/supabase-js";
-import { randomBytes } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { decryptToken, encryptToken } from "./lib/google-oauth.js";
 import { askGroq } from "./lib/groq.js";
 
@@ -274,6 +274,62 @@ function isoDurationSeconds(value?: string): number | null {
   if (!match) return null;
   return Number(match[1] ?? 0) * 3600 + Number(match[2] ?? 0) * 60 + Number(match[3] ?? 0);
 }
+function isWorkerRequestAuthorized(authorization?: string) {
+  const expected = supabaseServiceRoleKey;
+  const provided = authorization?.startsWith("Bearer ") ? authorization.slice(7) : "";
+  if (!expected || !provided) return false;
+  const expectedBytes = Buffer.from(expected);
+  const providedBytes = Buffer.from(provided);
+  return expectedBytes.length === providedBytes.length && timingSafeEqual(expectedBytes, providedBytes);
+}
+
+app.post<{ Body: { channelId?: string } }>("/internal/youtube/access-token", async (request, reply) => {
+  try {
+    assertOAuthConfigured();
+    if (!isWorkerRequestAuthorized(request.headers.authorization)) {
+      return reply.code(401).send({ error: "Worker authentication failed." });
+    }
+    const channelId = request.body?.channelId?.trim();
+    if (!channelId || channelId.length > 100) {
+      return reply.code(400).send({ error: "A valid channelId is required." });
+    }
+    const { data: stored, error: tokenError } = await adminSupabase!
+      .from("youtube_oauth_tokens")
+      .select("refresh_token_ciphertext")
+      .eq("channel_id", channelId)
+      .single();
+    if (tokenError || !stored?.refresh_token_ciphertext) {
+      return reply.code(404).send({ error: "YouTube refresh token was not found for this channel." });
+    }
+    const refreshToken = decryptToken(stored.refresh_token_ciphertext);
+    const refreshResponse = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: googleClientId!,
+        client_secret: googleClientSecret!,
+        refresh_token: refreshToken,
+        grant_type: "refresh_token",
+      }),
+    });
+    const refreshed = await refreshResponse.json() as GoogleTokenResponse;
+    if (!refreshResponse.ok || !refreshed.access_token) {
+      request.log.warn({ status: refreshResponse.status, error: refreshed.error }, "Worker YouTube token refresh failed");
+      return reply.code(502).send({ error: refreshed.error ?? "Google could not refresh the YouTube connection." });
+    }
+    const { error: saveError } = await adminSupabase!.from("youtube_oauth_tokens").update({
+      access_token_ciphertext: encryptToken(refreshed.access_token),
+      expires_at: new Date(Date.now() + (refreshed.expires_in ?? 3600) * 1000).toISOString(),
+      updated_at: new Date().toISOString(),
+    }).eq("channel_id", channelId);
+    if (saveError) throw saveError;
+    return reply.send({ accessToken: refreshed.access_token, expiresIn: refreshed.expires_in ?? 3600 });
+  } catch (error) {
+    request.log.error({ err: error }, "Internal worker token refresh failed");
+    return reply.code(500).send({ error: "Could not refresh the authorised YouTube connection." });
+  }
+});
+
 async function youtubeJson(url: string, accessToken: string) {
   const response = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
   const payload = await response.json() as Record<string, any>;
