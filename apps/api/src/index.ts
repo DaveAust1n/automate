@@ -548,15 +548,12 @@ app.post<{ Body: AiChatBody }>("/ai/chat", async (request, reply) => {
     return reply.send({
       answer,
       mode,
-      aiProvider: aiResult.provider,
-      aiModel: aiResult.model,
       channel: channelContext && (channelContext as { channel?: unknown }).channel
     });
   } catch (error) {
     request.log.error(error, "MetroSchedule AI request failed");
-    const message = error instanceof Error ? error.message : "AI request failed.";
     return reply.code(502).send({
-      error: message || "All configured AI providers are temporarily unavailable."
+      error: "MetroSchedule AI is temporarily unavailable. Please try again shortly."
     });
   }
 });
