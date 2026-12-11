@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { Bot, Send, Sparkles, Youtube, Lightbulb, FileText, WandSparkles, Plus, Copy, Check, RotateCcw } from "lucide-react";
+import { Bot, Send, Sparkles, Youtube, Lightbulb, FileText, WandSparkles, Plus, Copy, Check } from "lucide-react";
 
 type Mode = "general" | "channel";
-type Turn = { role: "user" | "assistant"; content: string; provider?: string; model?: string };
-type ChatResponse = { answer?: string; error?: string; aiProvider?: string; aiModel?: string };
+type Turn = { role: "user" | "assistant"; content: string };
+type ChatResponse = { answer?: string; error?: string };
 
 const suggestions = [
   { icon: Lightbulb, title: "Find video ideas", prompt: "Give me 10 original YouTube video ideas in a promising niche, with a hook for each." },
@@ -20,7 +20,6 @@ export default function AiStudio({ session }: { session: Session }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
-  const [lastProvider, setLastProvider] = useState("Gemini");
   const transcriptRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -57,10 +56,7 @@ export default function AiStudio({ session }: { session: Session }) {
         if (response.status === 401) throw new Error("Your session has expired. Sign out and sign in again.");
         throw new Error(payload.error ?? `AI request failed (HTTP ${response.status}). Please try again.`);
       }
-      const provider = payload.aiProvider ?? "gemini";
-      const model = payload.aiModel ?? "";
-      setLastProvider(provider);
-      setTurns([...next, { role: "assistant", content: payload.answer, provider, model }]);
+      setTurns([...next, { role: "assistant", content: payload.answer }]);
     } catch (err) {
       setTurns(previous);
       setInput(message);
@@ -103,7 +99,6 @@ export default function AiStudio({ session }: { session: Session }) {
     }
   }
 
-  const providerLabel = (provider: string) => provider.toLowerCase() === "gemini" ? "GEMINI" : provider.toUpperCase();
 
   return (
     <div className="ai-studio">
@@ -114,7 +109,6 @@ export default function AiStudio({ session }: { session: Session }) {
           <p className="muted">Plan smarter content and understand your channel with AI.</p>
         </div>
         <div className="ai-heading-actions">
-          <span className="ai-status"><span /> {providerLabel(lastProvider)} ACTIVE</span>
           <button className="ai-new-chat" type="button" onClick={newChat} disabled={loading}><Plus size={14}/> New chat</button>
         </div>
       </div>
@@ -140,7 +134,7 @@ export default function AiStudio({ session }: { session: Session }) {
                 <button type="button" key={prompt} disabled={loading} onClick={() => void sendMessage(undefined, prompt)}><Sparkles size={16}/><span>{prompt}</span><span className="suggestion-arrow">↗</span></button>
               ))}
             </div>
-            {loading && <div className="ai-thinking ai-first-thinking"><span/><span/><span/> Gemini is preparing your response…</div>}
+            {loading && <div className="ai-thinking ai-first-thinking"><span/><span/><span/> MetroSchedule AI is preparing your response…</div>}
             {error && <p className="ai-error ai-empty-error" role="alert">{error}</p>}
           </div>
         ) : (
@@ -150,11 +144,11 @@ export default function AiStudio({ session }: { session: Session }) {
                 <span className="turn-avatar">{turn.role === "user" ? "YOU" : <Sparkles size={15}/>}</span>
                 <div className="turn-body">
                   <div className="turn-content">{turn.content}</div>
-                  {turn.role === "assistant" && <div className="turn-meta"><span>{turn.provider ? providerLabel(turn.provider) : "AI"}{turn.model ? ` · ${turn.model}` : ""}</span><button type="button" onClick={() => void copyAnswer(turn.content, index)} aria-label="Copy response">{copiedIndex === index ? <Check size={13}/> : <Copy size={13}/>} {copiedIndex === index ? "Copied" : "Copy"}</button></div>}
+                  {turn.role === "assistant" && <div className="turn-meta"><span>MetroSchedule AI</span><button type="button" onClick={() => void copyAnswer(turn.content, index)} aria-label="Copy response">{copiedIndex === index ? <Check size={13}/> : <Copy size={13}/>} {copiedIndex === index ? "Copied" : "Copy"}</button></div>}
                 </div>
               </article>
             ))}
-            {loading && <div className="ai-thinking"><span/><span/><span/> Gemini is thinking…</div>}
+            {loading && <div className="ai-thinking"><span/><span/><span/> MetroSchedule AI is thinking…</div>}
           </div>
         )}
         {error && turns.length > 0 && <p className="ai-error" role="alert">{error}</p>}
@@ -163,7 +157,6 @@ export default function AiStudio({ session }: { session: Session }) {
           <div className="ai-composer-footer"><span>Enter to send · Shift + Enter for a new line · AI can make mistakes.</span><button className="button" type="submit" disabled={loading || !input.trim()}>{loading ? "Thinking…" : "Send"} <Send size={15}/></button></div>
         </form>
       </div>
-      <p className="ai-provider-note"><RotateCcw size={12}/> Gemini is the primary provider for this test. Provider fallback activates only when another provider key is configured on the server.</p>
     </div>
   );
 }
