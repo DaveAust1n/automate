@@ -1,10 +1,11 @@
-import { useState } from "react";
-import type { FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { FormEvent, KeyboardEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { Bot, Send, Sparkles, Youtube, Lightbulb, FileText, WandSparkles } from "lucide-react";
+import { Bot, Send, Sparkles, Youtube, Lightbulb, FileText, WandSparkles, Plus, Copy, Check, RotateCcw } from "lucide-react";
 
 type Mode = "general" | "channel";
-type Turn = { role: "user" | "assistant"; content: string };
+type Turn = { role: "user" | "assistant"; content: string; provider?: string; model?: string };
+type ChatResponse = { answer?: string; error?: string; aiProvider?: string; aiModel?: string };
 
 const suggestions = [
   { icon: Lightbulb, title: "Find video ideas", prompt: "Give me 10 original YouTube video ideas in a promising niche, with a hook for each." },
@@ -18,20 +19,27 @@ export default function AiStudio({ session }: { session: Session }) {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+  const [lastProvider, setLastProvider] = useState("Gemini");
+  const transcriptRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    transcriptRef.current?.scrollTo({ top: transcriptRef.current.scrollHeight, behavior: "smooth" });
+  }, [turns, loading]);
 
   async function sendMessage(event?: FormEvent<HTMLFormElement>, preset?: string) {
     event?.preventDefault();
     const message = (preset ?? input).trim();
     if (!message || loading) return;
     const previous = turns;
-    const next = [...previous, { role: "user" as const, content: message }];
+    const next: Turn[] = [...previous, { role: "user", content: message }];
     setTurns(next);
     setInput("");
     setError("");
     setLoading(true);
     try {
       const apiUrl = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "");
-      if (!apiUrl) throw new Error("The AI API URL is not configured.");
+      if (!apiUrl) throw new Error("The AI API URL is not configured. Check the frontend VITE_API_URL setting.");
       const response = await fetch(`${apiUrl}/ai/chat`, {
         method: "POST",
         headers: {
@@ -41,12 +49,18 @@ export default function AiStudio({ session }: { session: Session }) {
         body: JSON.stringify({
           mode,
           message,
-          history: previous.slice(-10),
+          history: previous.slice(-10).map(({ role, content }) => ({ role, content })),
         }),
       });
-      const payload = await response.json() as { answer?: string; error?: string };
-      if (!response.ok || !payload.answer) throw new Error(payload.error ?? "AI request failed. Try again.");
-      setTurns([...next, { role: "assistant", content: payload.answer }]);
+      const payload = await response.json().catch(() => ({})) as ChatResponse;
+      if (!response.ok || !payload.answer) {
+        if (response.status === 401) throw new Error("Your session has expired. Sign out and sign in again.");
+        throw new Error(payload.error ?? `AI request failed (HTTP ${response.status}). Please try again.`);
+      }
+      const provider = payload.aiProvider ?? "gemini";
+      const model = payload.aiModel ?? "";
+      setLastProvider(provider);
+      setTurns([...next, { role: "assistant", content: payload.answer, provider, model }]);
     } catch (err) {
       setTurns(previous);
       setInput(message);
@@ -57,10 +71,39 @@ export default function AiStudio({ session }: { session: Session }) {
   }
 
   function changeMode(next: Mode) {
+    if (next === mode) return;
     setMode(next);
     setTurns([]);
     setError("");
+    setCopiedIndex(null);
   }
+
+  function newChat() {
+    if (loading) return;
+    setTurns([]);
+    setInput("");
+    setError("");
+    setCopiedIndex(null);
+  }
+
+  function handleComposerKey(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      if (input.trim() && !loading) void sendMessage();
+    }
+  }
+
+  async function copyAnswer(content: string, index: number) {
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopiedIndex(index);
+      window.setTimeout(() => setCopiedIndex(current => current === index ? null : current), 1600);
+    } catch {
+      setError("Could not copy this response. Select the text and copy it manually.");
+    }
+  }
+
+  const providerLabel = (provider: string) => provider.toLowerCase() === "gemini" ? "GEMINI" : provider.toUpperCase();
 
   return (
     <div className="ai-studio">
@@ -70,7 +113,10 @@ export default function AiStudio({ session }: { session: Session }) {
           <h1>AI Studio</h1>
           <p className="muted">Plan smarter content and understand your channel with AI.</p>
         </div>
-        <span className="ai-status"><span /> GROQ AI</span>
+        <div className="ai-heading-actions">
+          <span className="ai-status"><span /> {providerLabel(lastProvider)} ACTIVE</span>
+          <button className="ai-new-chat" type="button" onClick={newChat} disabled={loading}><Plus size={14}/> New chat</button>
+        </div>
       </div>
       <div className="ai-mode-switch" role="group" aria-label="AI mode">
         <button className={mode === "general" ? "selected" : ""} onClick={() => changeMode("general")} type="button"><Sparkles size={15}/> General YouTube</button>
@@ -78,40 +124,46 @@ export default function AiStudio({ session }: { session: Session }) {
       </div>
       <div className="ai-mode-note">
         {mode === "general"
-          ? "Ask anything about YouTube strategy, ideas, titles, scripts and content planning. No channel connection needed."
-          : "AI will use analytics and videos from your connected YouTube channel. Connect a channel first if you have not already."}
+          ? "Ask about YouTube strategy, ideas, titles, scripts and content planning. No channel connection needed."
+          : "AI uses the analytics and videos currently synced from your connected YouTube channel. Sync your channel first for the most useful analysis."}
       </div>
       <div className="ai-chat-panel">
         {turns.length === 0 ? (
           <div className="ai-empty">
             <div className="ai-empty-icon"><Bot size={25}/></div>
             <h2>{mode === "general" ? "What are we creating today?" : "Let's understand your channel."}</h2>
-            <p>{mode === "general" ? "Ask a question or start with one of these tools." : "Ask about your recent performance, growth patterns or what to improve next."}</p>
+            <p>{mode === "general" ? "Ask a question or start with one of these tools." : "Ask about recent performance, growth patterns or what to improve next."}</p>
             <div className="ai-suggestions">
               {mode === "general" ? suggestions.map(({ icon: Icon, title, prompt }) => (
-                <button type="button" key={title} onClick={() => void sendMessage(undefined, prompt)}><Icon size={17}/><span>{title}</span><span className="suggestion-arrow">↗</span></button>
+                <button type="button" key={title} disabled={loading} onClick={() => void sendMessage(undefined, prompt)}><Icon size={17}/><span>{title}</span><span className="suggestion-arrow">↗</span></button>
               )) : ["Summarise my channel's recent performance.", "Which of my recent videos deserves a follow-up?", "Give me three practical priorities to improve my channel."].map((prompt) => (
-                <button type="button" key={prompt} onClick={() => void sendMessage(undefined, prompt)}><Sparkles size={16}/><span>{prompt}</span><span className="suggestion-arrow">↗</span></button>
+                <button type="button" key={prompt} disabled={loading} onClick={() => void sendMessage(undefined, prompt)}><Sparkles size={16}/><span>{prompt}</span><span className="suggestion-arrow">↗</span></button>
               ))}
             </div>
+            {loading && <div className="ai-thinking ai-first-thinking"><span/><span/><span/> Gemini is preparing your response…</div>}
+            {error && <p className="ai-error ai-empty-error" role="alert">{error}</p>}
           </div>
         ) : (
-          <div className="ai-transcript" aria-live="polite">
+          <div className="ai-transcript" ref={transcriptRef} aria-live="polite">
             {turns.map((turn, index) => (
               <article className={turn.role === "user" ? "ai-turn user-turn" : "ai-turn assistant-turn"} key={index}>
                 <span className="turn-avatar">{turn.role === "user" ? "YOU" : <Sparkles size={15}/>}</span>
-                <div className="turn-content">{turn.content}</div>
+                <div className="turn-body">
+                  <div className="turn-content">{turn.content}</div>
+                  {turn.role === "assistant" && <div className="turn-meta"><span>{turn.provider ? providerLabel(turn.provider) : "AI"}{turn.model ? ` · ${turn.model}` : ""}</span><button type="button" onClick={() => void copyAnswer(turn.content, index)} aria-label="Copy response">{copiedIndex === index ? <Check size={13}/> : <Copy size={13}/>} {copiedIndex === index ? "Copied" : "Copy"}</button></div>}
+                </div>
               </article>
             ))}
-            {loading && <div className="ai-thinking"><span/><span/><span/> MetroSchedule AI is thinking…</div>}
+            {loading && <div className="ai-thinking"><span/><span/><span/> Gemini is thinking…</div>}
           </div>
         )}
-        {error && <p className="ai-error" role="alert">{error}</p>}
+        {error && turns.length > 0 && <p className="ai-error" role="alert">{error}</p>}
         <form className="ai-composer" onSubmit={(event) => void sendMessage(event)}>
-          <textarea value={input} onChange={(event) => setInput(event.target.value)} placeholder={mode === "general" ? "Ask about YouTube, content ideas, titles or scripts…" : "Ask a question about your channel…"} rows={2} maxLength={4000} disabled={loading}/>
-          <div className="ai-composer-footer"><span>AI can make mistakes. Verify important metrics and recommendations.</span><button className="button" type="submit" disabled={loading || !input.trim()}>{loading ? "Thinking…" : "Send"} <Send size={15}/></button></div>
+          <textarea value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={handleComposerKey} placeholder={mode === "general" ? "Ask about YouTube, content ideas, titles or scripts…" : "Ask a question about your channel…"} rows={2} maxLength={4000} disabled={loading} aria-label="Message MetroSchedule AI"/>
+          <div className="ai-composer-footer"><span>Enter to send · Shift + Enter for a new line · AI can make mistakes.</span><button className="button" type="submit" disabled={loading || !input.trim()}>{loading ? "Thinking…" : "Send"} <Send size={15}/></button></div>
         </form>
       </div>
+      <p className="ai-provider-note"><RotateCcw size={12}/> Gemini is the primary provider for this test. Provider fallback activates only when another provider key is configured on the server.</p>
     </div>
   );
 }
