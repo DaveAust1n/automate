@@ -18,7 +18,7 @@ function configuredProviders(): ProviderConfig[] {
     openai: process.env.OPENAI_API_KEY,
   };
   const models: Record<ProviderName, string> = {
-    gemini: process.env.GEMINI_MODEL ?? "gemini-2.5-flash",
+    gemini: process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite",
     groq: process.env.GROQ_MODEL ?? "llama-3.3-70b-versatile",
     openai: process.env.OPENAI_MODEL ?? "gpt-4.1-mini",
   };
