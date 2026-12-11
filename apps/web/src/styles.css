@@ -131,3 +131,18 @@ button:disabled{opacity:.6;cursor:wait}
 @media(max-width:1050px){.ms-stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ms-two-col{grid-template-columns:1fr}}
 @media(max-width:720px){.ms-sidebar{width:65px;padding:20px 8px}.ms-sidebar .brand{padding:0 8px}.ms-sidebar .brand>span:last-child,.ms-nav-group>small,.ms-nav{font-size:0}.ms-nav{justify-content:center;padding:0}.ms-nav svg{flex-shrink:0}.ms-account>span,.ms-account button{font-size:0;justify-content:center}.ms-account button svg{width:17px;height:17px}.ms-content{padding:25px 16px}.ms-topbar{padding:0 16px}.ms-page-head{align-items:flex-start;flex-direction:column}.ms-stats-grid{grid-template-columns:1fr 1fr}.ms-connect-card{flex-wrap:wrap}.ms-connect-card .ms-primary{width:100%}.ms-form-row{grid-template-columns:1fr}.ms-form-row .ms-primary{height:auto}.ms-stat{padding:13px}.ms-stat>strong{font-size:20px}}
 @media(max-width:430px){.ms-stats-grid{grid-template-columns:1fr}.ms-page-head h1{font-size:23px}.ms-panel{padding:15px}.ms-topbar{font-size:9px}}
+
+/* AI Studio interaction and provider feedback */
+.ai-heading-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;justify-content:flex-end}
+.ai-new-chat{display:inline-flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid #2c4356;border-radius:8px;background:#101f2f;color:#c3d1dc;font:600 10px 'DM Sans';cursor:pointer}
+.ai-new-chat:hover{border-color:#42cbb4;color:#72e2cf}
+.ai-new-chat:disabled{opacity:.45;cursor:wait}
+.turn-body{min-width:0;flex:1}
+.turn-body .turn-content{width:100%}
+.turn-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 3px 0;color:#71899d;font-size:9px}
+.turn-meta button{display:inline-flex;align-items:center;gap:5px;border:0;background:transparent;color:#7fa99f;font:10px 'DM Sans';cursor:pointer}
+.turn-meta button:hover{color:#6fe0ca}
+.ai-provider-note{display:flex;align-items:center;gap:7px;color:#70879b;font-size:9px;line-height:1.5;margin:11px 2px 0}
+.ai-first-thinking{margin-top:22px}
+.ai-empty-error{max-width:650px;width:100%;margin-top:16px!important}
+@media(max-width:650px){.ai-heading{align-items:flex-start}.ai-heading-actions{align-items:flex-end;flex-direction:column}.ai-status{font-size:8px;padding:7px 9px}.ai-new-chat{font-size:9px}.ai-provider-note{align-items:flex-start}}
