@@ -123,7 +123,7 @@ function App() {
 
   const youtubeResult = new URLSearchParams(window.location.search).get("youtube");
 
-  const legalPath = window.location.pathname.replace(/\\/$/, "");
+  const legalPath = window.location.pathname.endsWith("/") ? window.location.pathname.slice(0, -1) : window.location.pathname;
   if (legalPath === "/privacy" || legalPath === "/terms") {
     return <LegalPage type={legalPath === "/privacy" ? "privacy" : "terms"} />;
   }
