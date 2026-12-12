@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { CalendarDays, Clock3, Eye, EyeOff, LayoutDashboard, Link2, MessageCircle, Plus, Settings, Youtube, Sparkles } from "lucide-react";
 import Dashboard from "./components/Dashboard";
+import LegalPage from "./components/LegalPage";
 import { isSupabaseConfigured, setRememberSession, supabase } from "./lib/supabase";
 
 const nav = [
@@ -122,6 +123,11 @@ function App() {
 
   const youtubeResult = new URLSearchParams(window.location.search).get("youtube");
 
+  const legalPath = window.location.pathname.replace(/\\/$/, "");
+  if (legalPath === "/privacy" || legalPath === "/terms") {
+    return <LegalPage type={legalPath === "/privacy" ? "privacy" : "terms"} />;
+  }
+
   if (!sessionReady) {
     return <div className="auth-loading"><span className="brand-mark">M</span><p>Preparing your workspace…</p></div>;
   }
@@ -166,7 +172,7 @@ function App() {
             <p className="auth-terms">Only connect YouTube channels you own or are authorised to manage.</p>
           </section>
         </section>
-        <footer className="auth-footer">METROSCHEDULE <span>·</span> YOUR CHANNEL. YOUR SCHEDULE. JUST WHATSAPP.</footer>
+        <footer className="auth-footer">METROSCHEDULE <span>·</span> YOUR CHANNEL. YOUR SCHEDULE. JUST WHATSAPP.<nav className="auth-legal-links"><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Service</a></nav></footer>
       </main>
     );
   }
