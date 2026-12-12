@@ -8,9 +8,9 @@ type Turn = { role: "user" | "assistant"; content: string };
 type ChatResponse = { answer?: string; error?: string };
 
 const suggestions = [
-  { icon: Lightbulb, title: "Find video ideas", prompt: "Give me 10 original YouTube video ideas in a promising niche, with a hook for each." },
-  { icon: WandSparkles, title: "Improve my titles", prompt: "Give me 10 compelling title options for a YouTube video about [topic], and explain the strongest three." },
-  { icon: FileText, title: "Build a video script", prompt: "Create a structured YouTube video script with a strong opening hook, useful sections and a clear ending about [topic]." },
+  { icon: Lightbulb, title: "Find video ideas", prompt: "Help me come up with YouTube video ideas. Ask me about my niche or audience if you need to." },
+  { icon: WandSparkles, title: "Improve my titles", prompt: "Help me come up with a stronger title for my YouTube video. Ask me for the topic or current title if you need it." },
+  { icon: FileText, title: "Build a video script", prompt: "Help me write a YouTube video script. First, ask me what topic the video is about." }
 ];
 
 export default function AiStudio({ session }: { session: Session }) {
