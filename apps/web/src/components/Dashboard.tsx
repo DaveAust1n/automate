@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useState} from "react";
 import type {Session} from "@supabase/supabase-js";
-import {Activity,BarChart3,CalendarDays,FileText,Lightbulb,Link2,LogOut,MessageCircle,RefreshCw,Settings,Sparkles,Video,Youtube,Users,Eye,Clock3,ThumbsUp,Plus,Sun,Moon,Monitor} from "lucide-react";
+import {Activity,BarChart3,CalendarDays,FileText,Lightbulb,Link2,LogOut,MessageCircle,RefreshCw,Settings,Sparkles,Video,Youtube,Users,ShieldCheck,Eye,Clock3,ThumbsUp,Plus,Sun,Moon,Monitor} from "lucide-react";
 import AiStudio from "./AiStudio";
 import {supabase} from "../lib/supabase";
 type Page="Overview"|"Analytics"|"Videos"|"AI Studio"|"Content Planner"|"Schedule"|"Competitors"|"Reports"|"WhatsApp"|"Settings";
