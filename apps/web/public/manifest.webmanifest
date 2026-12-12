@@ -1,0 +1,18 @@
+{
+  "name": "MetroSchedule",
+  "short_name": "MetroSchedule",
+  "description": "Your YouTube publishing workspace",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7f9fc",
+  "theme_color": "#f7f9fc",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
