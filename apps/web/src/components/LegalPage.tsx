@@ -1,5 +1,3 @@
-import { Link } from "lucide-react";
-
 type LegalPageProps = { type: "privacy" | "terms" };
 
 export default function LegalPage({ type }: LegalPageProps) {
