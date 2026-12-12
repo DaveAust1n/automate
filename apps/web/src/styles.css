@@ -164,3 +164,18 @@ button:disabled{opacity:.6;cursor:wait}
 .legal-bottom-links,.auth-legal-links{display:flex;justify-content:center;gap:22px;margin-top:28px;padding-top:17px;border-top:1px solid #203548}
 .auth-legal-links{margin:13px auto 0;padding-top:0;border:0}
 @media(max-width:520px){.legal-screen{padding:20px 14px 40px}.legal-header{margin-bottom:28px}.legal-header .brand{font-size:16px}.legal-document{padding:23px 19px}.legal-document p,.legal-document li{font-size:12px}}
+
+
+/* Customer-facing analytics timeframe controls */
+.ms-analytics-controls{display:flex;align-items:flex-end;justify-content:space-between;gap:22px}
+.ms-analytics-controls>div{max-width:650px}
+.ms-analytics-controls>div p{font-size:10px;line-height:1.7;color:#8da2b5;margin:7px 0 0}
+.ms-range-label{display:grid;gap:7px;min-width:190px;color:#b7c7d4;font-size:10px;font-weight:600}
+.ms-range-label select{width:100%;background:#091725;border:1px solid #2b4357;border-radius:8px;padding:10px 12px;color:#edf2f8;font:11px 'DM Sans';outline:none}
+.ms-range-label select:focus{border-color:#35d1b6}
+.ms-analytics-period{font-size:10px;color:#8297aa;margin:0 0 14px 2px}
+.ms-insight-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin-top:15px}
+.ms-insight-grid>div{display:grid;gap:6px;padding:14px;border:1px solid #24394b;background:#101f2e;border-radius:8px}
+.ms-insight-grid b{font-size:11px;color:#dce7ef}
+.ms-insight-grid span{font-size:10px;line-height:1.65;color:#879caf}
+@media(max-width:650px){.ms-analytics-controls{align-items:stretch;flex-direction:column}.ms-range-label{min-width:0}.ms-insight-grid{grid-template-columns:1fr}}
