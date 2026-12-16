@@ -32,8 +32,22 @@ function App() {
     if(!isSupabaseConfigured||!supabase){setSessionReady(true);return;}
     const url=import.meta.env.VITE_SUPABASE_URL as string; const key=import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string;
     fetch(`${url}/auth/v1/settings`,{headers:{apikey:key}}).then(r=>setDatabaseStatus(r.ok?"connected":"offline")).catch(()=>setDatabaseStatus("offline"));
-    supabase.auth.getSession().then(({data})=>{setSession(data.session);setSessionReady(true);});
-    const {data:listener}=supabase.auth.onAuthStateChange((_event,next)=>{setSession(next);setSessionReady(true);});
+    // Subscribe before reading the initial session so an OAuth SIGNED_IN event
+    // cannot be overwritten by a slower getSession() response returning null.
+    let authEventReceived = false;
+    const {data:listener}=supabase.auth.onAuthStateChange((_event,next)=>{
+      authEventReceived = true;
+      setSession(next);
+      setSessionReady(true);
+    });
+    supabase.auth.getSession().then(({data,error})=>{
+      if (error) console.error("Could not restore Supabase session:", error);
+      if (!authEventReceived) setSession(data.session);
+      setSessionReady(true);
+    }).catch(error=>{
+      console.error("Supabase session initialisation failed:", error);
+      setSessionReady(true);
+    });
     return ()=>listener.subscription.unsubscribe();
   },[]);
   useEffect(()=>{
