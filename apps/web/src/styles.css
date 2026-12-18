@@ -341,3 +341,10 @@ button:disabled{opacity:.6;cursor:wait}
  .ms-settings-account-row{align-items:flex-start;flex-direction:column;gap:5px}
  .ms-settings-account-row b{text-align:left}
 }
+
+
+/* Shared MetroSchedule M-and-dot brand mark across the product UI */
+.ms-brand-icon{width:34px;height:34px;display:block;flex:0 0 34px;border-radius:10px;object-fit:cover}
+.ms-sidebar .brand-icon{width:34px;height:34px;display:block;flex:0 0 34px;border-radius:10px;object-fit:cover}
+.ms-preview-brand{display:inline-flex;align-items:center;gap:6px}
+.ms-preview-brand img{width:21px;height:21px;border-radius:6px;object-fit:cover}
