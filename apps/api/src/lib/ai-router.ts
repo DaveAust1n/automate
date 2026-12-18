@@ -9,6 +9,8 @@ type ProviderConfig = { name: ProviderName; key: string; model: string };
 
 const cooldownUntil = new Map<ProviderName, number>();
 const DEFAULT_ORDER: ProviderName[] = ["gemini", "groq", "openai"];
+const GROQ_SAFE_MODEL = "openai/gpt-oss-20b";
+const LEGACY_GROQ_MODEL = "llama-3.3-70b-versatile";
 const REQUEST_TIMEOUT_MS = 25_000;
 
 function configuredProviders(): ProviderConfig[] {
@@ -19,7 +21,9 @@ function configuredProviders(): ProviderConfig[] {
   };
   const models: Record<ProviderName, string> = {
     gemini: process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite",
-    groq: process.env.GROQ_MODEL ?? "llama-3.3-70b-versatile",
+    groq: process.env.GROQ_MODEL && process.env.GROQ_MODEL !== LEGACY_GROQ_MODEL
+      ? process.env.GROQ_MODEL
+      : GROQ_SAFE_MODEL,
     openai: process.env.OPENAI_MODEL ?? "gpt-4.1-mini",
   };
   const requestedOrder = (process.env.AI_PROVIDER_ORDER ?? DEFAULT_ORDER.join(","))
@@ -32,12 +36,12 @@ function configuredProviders(): ProviderConfig[] {
 
 function shouldFailOver(status?: number) {
   return status === undefined || status === 408 || status === 429 || status === 401 ||
-    status === 403 || status >= 500;
+    status === 403 || status === 404 || status >= 500;
 }
 
 function cooldownMs(status?: number) {
   if (status === 429) return 60_000;
-  if (status === 401 || status === 403) return 5 * 60_000;
+  if (status === 401 || status === 403 || status === 404) return 5 * 60_000;
   return 20_000;
 }
 
@@ -56,12 +60,18 @@ async function callOpenAiCompatible(provider: "groq" | "openai", config: Provide
   const endpoint = provider === "groq"
     ? "https://api.groq.com/openai/v1/chat/completions"
     : "https://api.openai.com/v1/chat/completions";
-  const response = await fetch(endpoint, {
+  const request = (model: string) => fetch(endpoint, {
     method: "POST",
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     headers: { Authorization: `Bearer ${config.key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: config.model, messages, temperature: 0.4 }),
+    body: JSON.stringify({ model, messages, temperature: 0.4 }),
   });
+  let response = await request(config.model);
+  // A stale or account-inaccessible Groq model should not kill the chat.
+  // Retry once with Groq's documented production fallback before provider failover.
+  if (!response.ok && provider === "groq" && response.status === 404 && config.model !== GROQ_SAFE_MODEL) {
+    response = await request(GROQ_SAFE_MODEL);
+  }
   if (!response.ok) throw Object.assign(new Error(await responseError(response)), { status: response.status });
   const payload = await response.json() as { choices?: Array<{ message?: { content?: string | null } }> };
   const answer = payload.choices?.[0]?.message?.content?.trim();
