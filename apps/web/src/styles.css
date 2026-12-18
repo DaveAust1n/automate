@@ -348,3 +348,16 @@ button:disabled{opacity:.6;cursor:wait}
 .ms-sidebar .brand-icon{width:34px;height:34px;display:block;flex:0 0 34px;border-radius:10px;object-fit:cover}
 .ms-preview-brand{display:inline-flex;align-items:center;gap:6px}
 .ms-preview-brand img{width:21px;height:21px;border-radius:6px;object-fit:cover}
+
+
+/* Channel analysis workspace */
+.ms-analysis-actions{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.ms-analysis-actions .ms-primary{white-space:nowrap}
+.ms-ai-analysis{border-color:var(--ms-accent);background:var(--ms-surface)}
+.ms-analysis-title{display:flex;align-items:center;gap:9px;color:var(--ms-accent)}
+.ms-analysis-title h2{margin:0;color:var(--ms-text)}
+.ms-analysis-copy{margin-top:14px;color:var(--ms-text);font-size:13px;line-height:1.8;white-space:pre-wrap}
+.ms-retention-block{padding:14px 0;border-top:1px solid var(--ms-border)}
+.ms-retention-block>b{display:block;margin-bottom:9px;color:var(--ms-text);font-size:12px}
+:root[data-theme="dark"] .ms-ai-analysis{background:var(--ms-surface)}
+@media(max-width:720px){.ms-analysis-actions{width:100%;align-items:stretch;flex-direction:column}.ms-analysis-actions .ms-primary{width:100%;justify-content:center}}
