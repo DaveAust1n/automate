@@ -405,21 +405,43 @@ app.post("/youtube/sync", async (request, reply) => {
       }
     }
 
-    const end = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    // YouTube Analytics reports are typically delayed by 48–72 hours.
+    // The targeted daily report does not support thumbnail impressions/CTR,
+    // so requesting those metrics would invalidate the entire report.
+    const end = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
     const start = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000);
     const day = (d: Date) => d.toISOString().slice(0, 10);
     const analyticsParams = new URLSearchParams({
       ids: "channel==MINE", startDate: day(start), endDate: day(end), dimensions: "day",
-      metrics: "views,estimatedMinutesWatched,averageViewDuration,subscribersGained,subscribersLost,likes,comments,shares,impressions,impressionClickThroughRate",
+      metrics: "views,estimatedMinutesWatched,averageViewDuration,subscribersGained,subscribersLost,likes,comments,shares",
       sort: "day", maxResults: "365",
     });
     let analyticsRows = 0;
+    let analyticsError: string | null = null;
     try {
       const report = await youtubeJson("https://youtubeanalytics.googleapis.com/v2/reports?" + analyticsParams, accessToken);
+      const headerIndexes = new Map<string, number>(
+        (report.columnHeaders ?? []).map((header: any, index: number) => [header.name, index]),
+      );
+      const metric = (row: any[], name: string) => {
+        const index = headerIndexes.get(name);
+        return index === undefined ? null : row[index] ?? null;
+      };
       const rows = (report.rows ?? []).map((r: any[]) => ({
-        channel_id: channel.id, report_date: r[0], views: r[1], estimated_minutes_watched: r[2],
-        average_view_duration_seconds: r[3], subscribers_gained: r[4], subscribers_lost: r[5],
-        likes: r[6], comments: r[7], shares: r[8], impressions: r[9], impressions_ctr: r[10],
+        channel_id: channel.id,
+        report_date: String(metric(r, "day") ?? r[0]).slice(0, 10),
+        views: metric(r, "views"),
+        estimated_minutes_watched: metric(r, "estimatedMinutesWatched"),
+        average_view_duration_seconds: metric(r, "averageViewDuration"),
+        subscribers_gained: metric(r, "subscribersGained"),
+        subscribers_lost: metric(r, "subscribersLost"),
+        likes: metric(r, "likes"),
+        comments: metric(r, "comments"),
+        shares: metric(r, "shares"),
+        // These fields are retained in the schema for future supported reports.
+        // They are not returned by this targeted daily query.
+        impressions: null,
+        impressions_ctr: null,
         dimensions: {}, created_at: new Date().toISOString(),
       }));
       if (rows.length) {
@@ -428,6 +450,7 @@ app.post("/youtube/sync", async (request, reply) => {
         analyticsRows = rows.length;
       }
     } catch (error) {
+      analyticsError = error instanceof Error ? error.message : "YouTube Analytics report failed.";
       request.log.warn({ err: error }, "YouTube Analytics sync unavailable; video import can still succeed");
     }
 
@@ -443,7 +466,7 @@ app.post("/youtube/sync", async (request, reply) => {
       last_synced_at: new Date().toISOString(), updated_at: new Date().toISOString(),
     }).eq("id", channel.id);
     if (updateError) throw updateError;
-    return reply.send({ success: true, channel: ownChannel.snippet?.title ?? channel.title, videosImported: imported, analyticsDaysSynced: analyticsRows, analyticsStatus: analyticsRows ? "synced" : "no_rows_or_unavailable" });
+    return reply.send({ success: true, channel: ownChannel.snippet?.title ?? channel.title, videosImported: imported, analyticsDaysSynced: analyticsRows, analyticsStatus: analyticsRows ? "synced" : analyticsError ? "error" : "no_data", analyticsError });
   } catch (error) {
     request.log.error(error, "YouTube data sync failed");
     return reply.code(502).send({ error: error instanceof Error ? error.message : "YouTube sync failed." });
