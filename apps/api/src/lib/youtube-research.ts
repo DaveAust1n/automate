@@ -13,6 +13,7 @@ type RawVideo = YouTubeResearchVideo & { publishedAt: string; channelSubscribers
 type SearchOptions = { query: string; apiKey: string; maxResults?: number; order?: "relevance" | "viewCount" | "date"; regionCode?: string };
 const cache = new Map<string, { expiresAt: number; videos: YouTubeResearchVideo[] }>();
 const CACHE_TTL_MS = 15 * 60 * 1000;
+const rankedResearchCache = new Map<string, { expiresAt: number; videos: YouTubeResearchVideo[]; candidatesFetched: number }>();
 const META_TITLE_PATTERNS = [/how to grow (a |your )?youtube channel/i, /youtube algorithm/i, /youtube monetiz(e|ation)/i, /get more views on youtube/i, /grow your channel/i, /vidiq|tubebuddy/i];
 
 function isoDurationToSeconds(value?: string): number {
@@ -123,7 +124,11 @@ export async function searchPublicYouTubeVideos(options: SearchOptions): Promise
 }
 export async function researchPublicYouTubeVideos(prompt: string, apiKey: string): Promise<{videos:YouTubeResearchVideo[];error:string|null;intent:Pick<Intent,"topic"|"timeframeDays"|"ranking">;candidatesFetched:number}> {
   if(!apiKey) throw new Error("YouTube public research is not configured yet. Add YOUTUBE_DATA_API_KEY to the API project's Production environment.");
-  const intent=await extractIntent(prompt), publishedAfter=new Date(Date.now()-intent.timeframeDays*86_400_000).toISOString();
+  const intent=await extractIntent(prompt);
+  const cacheKey=[intent.topic.toLowerCase(),intent.queries.join("|").toLowerCase(),intent.timeframeDays,intent.format,intent.ranking].join("::");
+  const cached=rankedResearchCache.get(cacheKey);
+  if(cached && cached.expiresAt>Date.now()) return {videos:cached.videos,error:null,intent:{topic:intent.topic,timeframeDays:intent.timeframeDays,ranking:intent.ranking},candidatesFetched:cached.candidatesFetched};
+  const publishedAfter=new Date(Date.now()-intent.timeframeDays*86_400_000).toISOString();
   const queries=intent.queries.slice(0,2), order=intent.ranking==="most_viewed"?"viewCount":"relevance";
   const results=await Promise.all(queries.map(async query=>{const url=new URL("https://www.googleapis.com/youtube/v3/search");url.search=new URLSearchParams({key:apiKey,part:"snippet",type:"video",q:query.slice(0,100),maxResults:"25",order,publishedAfter,regionCode:"NG",relevanceLanguage:"en",safeSearch:"moderate",}).toString();return youtubeGet<any>(url);}));
   const ids=[...new Set(results.flatMap(result=>(result.items??[]).map((x:any)=>x.id?.videoId).filter(Boolean)))].slice(0,50) as string[];
@@ -134,5 +139,8 @@ export async function researchPublicYouTubeVideos(prompt: string, apiKey: string
   const channelIds=[...new Set(raw.map(x=>x.snippet?.channelId).filter(Boolean))] as string[], channelMap=new Map<string,number|null>();
   for(let i=0;i<channelIds.length;i+=50){const url=new URL("https://www.googleapis.com/youtube/v3/channels");url.search=new URLSearchParams({key:apiKey,part:"statistics",id:channelIds.slice(i,i+50).join(",")}).toString();const data=await youtubeGet<any>(url);for(const ch of data.items??[]){const n=ch.statistics?.subscriberCount;channelMap.set(ch.id,n===undefined?null:Number(n));}}
   const enriched:RawVideo[]=raw.map(item=>{const seconds=isoDurationToSeconds(item.contentDetails?.duration),channelId=item.snippet?.channelId??"";return {videoId:item.id,title:item.snippet?.title??"",channelTitle:item.snippet?.channelTitle??"",channelId,publishedAt:item.snippet?.publishedAt??"",description:String(item.snippet?.description??"").slice(0,1000),thumbnailUrl:item.snippet?.thumbnails?.high?.url??item.snippet?.thumbnails?.medium?.url??null,videoUrl:`https://www.youtube.com/watch?v=${item.id}`,viewCount:item.statistics?.viewCount===undefined?null:Number(item.statistics.viewCount),likeCount:item.statistics?.likeCount===undefined?null:Number(item.statistics.likeCount),commentCount:item.statistics?.commentCount===undefined?null:Number(item.statistics.commentCount),duration:formatDuration(seconds),durationSeconds:seconds,tags:Array.isArray(item.snippet?.tags)?item.snippet.tags:[],channelSubscribers:channelMap.get(channelId)??null};});
-  return {videos:scoreVideos(enriched,intent),error:null,intent:{topic:intent.topic,timeframeDays:intent.timeframeDays,ranking:intent.ranking},candidatesFetched:enriched.length};
+  const videos=scoreVideos(enriched,intent);
+  rankedResearchCache.set(cacheKey,{expiresAt:Date.now()+CACHE_TTL_MS,videos,candidatesFetched:enriched.length});
+  if(rankedResearchCache.size>250){const now=Date.now();for(const [key,value] of rankedResearchCache)if(value.expiresAt<=now)rankedResearchCache.delete(key);while(rankedResearchCache.size>250)rankedResearchCache.delete(rankedResearchCache.keys().next().value!);}
+  return {videos,error:null,intent:{topic:intent.topic,timeframeDays:intent.timeframeDays,ranking:intent.ranking},candidatesFetched:enriched.length};
 }
