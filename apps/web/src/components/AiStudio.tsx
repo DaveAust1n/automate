@@ -166,11 +166,22 @@ export default function AiStudio({ session }: { session: Session }) {
               <article className={turn.role === "user" ? "ai-turn user-turn" : "ai-turn assistant-turn"} key={index}>
                 <span className="turn-avatar">{turn.role === "user" ? "YOU" : <Sparkles size={15}/>}</span>
                 <div className="turn-body">
+                  {turn.role === "assistant" && !!turn.videos?.length && <div className="ai-research-results ai-research-results-featured" aria-label="Primary YouTube video reference">
+                    <a className="ai-research-card ai-research-card-featured" href={turn.videos[0].videoUrl} target="_blank" rel="noreferrer" key={turn.videos[0].videoId} style={{ display: "block", width: "100%", overflow: "hidden", borderRadius: 14 }}>
+                      {turn.videos[0].thumbnailUrl && <img src={turn.videos[0].thumbnailUrl} alt="" loading="lazy" style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", display: "block" }}/>}
+                      <span className="ai-research-card-copy" style={{ display: "block", padding: "12px 14px" }}>
+                        <small style={{ display: "block", marginBottom: 6, fontWeight: 700, letterSpacing: ".06em" }}>MAIN VIDEO REFERENCE</small>
+                        <strong>{turn.videos[0].title}</strong>
+                        <small>{turn.videos[0].channelTitle}{turn.videos[0].viewCount !== null ? " · " + turn.videos[0].viewCount.toLocaleString() + " views" : ""}{turn.videos[0].publishedAt ? " · " + new Date(turn.videos[0].publishedAt).toLocaleDateString() : ""}{turn.videos[0].duration ? " · " + turn.videos[0].duration : ""}</small>
+                      </span>
+                      <span className="ai-research-open">Watch on YouTube ↗</span>
+                    </a>
+                  </div>}
                   <div className="turn-content">{turn.content}</div>
-                  {turn.role === "assistant" && !!turn.videos?.length && <div className="ai-research-results" aria-label="YouTube research results">{turn.videos.map((video) => (
+                  {turn.role === "assistant" && !!turn.videos?.length && turn.videos.length > 1 && <div className="ai-research-results ai-research-results-supporting" aria-label="Supporting YouTube references">{turn.videos.slice(1).map((video) => (
                     <a className="ai-research-card" href={video.videoUrl} target="_blank" rel="noreferrer" key={video.videoId}>
                       {video.thumbnailUrl && <img src={video.thumbnailUrl} alt="" loading="lazy"/>}
-                      <span className="ai-research-card-copy"><strong>{video.title}</strong><small>{video.channelTitle}{video.viewCount !== null ? ` · ${video.viewCount.toLocaleString()} views` : ""}{video.publishedAt ? ` · ${new Date(video.publishedAt).toLocaleDateString()}` : ""}{video.viewsPerHour != null ? ` · ${video.viewsPerHour.toLocaleString()} avg. views/hr` : ""}{video.outlierScore != null ? ` · ${video.outlierScore.toFixed(1)}× channel subscribers` : ""}</small></span>
+                      <span className="ai-research-card-copy"><strong>{video.title}</strong><small>{video.channelTitle}{video.viewCount !== null ? " · " + video.viewCount.toLocaleString() + " views" : ""}{video.publishedAt ? " · " + new Date(video.publishedAt).toLocaleDateString() : ""}</small></span>
                       <span className="ai-research-open">Watch ↗</span>
                     </a>
                   ))}</div>}
