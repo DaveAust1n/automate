@@ -40,8 +40,8 @@ function fallbackIntent(prompt: string): Intent {
   const current = /\b(right now|currently|current|trending|trend|this week|this month|latest)\b/i.test(prompt);
   const ranking: Intent["ranking"] = /\b(breakout|small channels?|outlier)\b/i.test(prompt) ? "breakout" : /\b(most viewed|most watched|highest views|most popular)\b/i.test(prompt) ? "most_viewed" : "trending";
   const format: Intent["format"] = /\b(shorts?|short-form)\b/i.test(prompt) ? "short" : /\b(long-form|long form|full-length)\b/i.test(prompt) ? "long" : "all";
-  const cleaned = prompt.replace(/\b(find|search|research|show me|give me|identify|analyse|analyze|compare|what are|what is|which are)\b/gi," ")
-    .replace(/\b(video formats?|content formats?|videos?|video styles?|getting attention|most attention|successful|performing well|popular|trending|trend|viral|right now|currently|current|this week|this month|latest|on youtube|youtube|views?|most viewed|most watched|breakout|small channels?|actual|links?|channels?|explain|makes|their|show me|please|what makes)\b/gi," ")
+  const cleaned = prompt.replace(/\b(find|search|research|show me|send|give me|identify|analyse|analyze|compare|what are|what is|which are|please)\b/gi," ")
+    .replace(/\b(video formats?|content formats?|content|inspiration|inspirational|ideas?|videos?|video styles?|getting attention|most attention|successful|performing well|popular|trending|trend|viral|right now|currently|current|this week|this month|latest|on youtube|youtube|views?|most viewed|most watched|breakout|small channels?|actual|links?|channels?|explain|makes|their|shorts?|short.form|just|only|what makes)\b/gi," ")
     .replace(/\b(the|a|an|for|of|to|in|on|with|that|get|getting|are|is|and|their|its|most)\b/gi," ")
     .replace(/[^\p{L}\p{N}\s-]/gu," ").replace(/\s+/g," ").trim();
   const topic = cleaned.split(" ").slice(0,6).join(" ") || "cooking";
@@ -83,8 +83,9 @@ function scoreVideos(videos: RawVideo[], intent: Intent): YouTubeResearchVideo[]
     if (!Number.isFinite(published) || published < cutoff) return [];
     if (intent.format === "short" && video.durationSeconds > 180) return [];
     if (intent.format === "long" && video.durationSeconds <= 180) return [];
-    const relevance = relevanceScore(video,intent);
-    if (relevance < 0.25) return [];
+    // YouTube search already applies query relevance; retain candidates when metadata omits exact keywords.
+    const relevance = relevanceScore(video,intent) || 0.2;
+    if (relevance < 0.2) return [];
     const hours = Math.max(1,(Date.now() - published) / 3_600_000), views = video.viewCount ?? 0;
     const velocity = views / hours;
     const outlier = video.channelSubscribers && video.channelSubscribers > 0 ? views / video.channelSubscribers : null;
