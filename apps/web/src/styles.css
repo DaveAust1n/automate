@@ -361,3 +361,15 @@ button:disabled{opacity:.6;cursor:wait}
 .ms-retention-block>b{display:block;margin-bottom:9px;color:var(--ms-text);font-size:12px}
 :root[data-theme="dark"] .ms-ai-analysis{background:var(--ms-surface)}
 @media(max-width:720px){.ms-analysis-actions{width:100%;align-items:stretch;flex-direction:column}.ms-analysis-actions .ms-primary{width:100%;justify-content:center}}
+
+
+/* Public YouTube research cards in AI Studio */
+.ai-research-results{display:grid;gap:10px;margin-top:14px;max-width:760px}
+.ai-research-card{display:flex;align-items:center;gap:12px;padding:10px;border:1px solid var(--ms-border);border-radius:11px;background:var(--ms-surface);color:var(--ms-text);text-decoration:none;min-width:0}
+.ai-research-card:hover{border-color:var(--ms-accent);background:var(--ms-surface-2)}
+.ai-research-card img{width:116px;aspect-ratio:16/9;object-fit:cover;border-radius:7px;flex:0 0 auto;background:var(--ms-surface-2)}
+.ai-research-card-copy{display:grid;gap:5px;min-width:0;flex:1}
+.ai-research-card-copy strong{font-size:12px;line-height:1.45;color:var(--ms-text);font-weight:700}
+.ai-research-card-copy small{font-size:10px;line-height:1.4;color:var(--ms-muted)}
+.ai-research-open{font-size:10px;font-weight:700;color:var(--ms-accent);white-space:nowrap}
+@media(max-width:560px){.ai-research-card{gap:8px;padding:8px}.ai-research-card img{width:88px}.ai-research-open{font-size:9px}}
