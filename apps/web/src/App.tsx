@@ -113,7 +113,7 @@ function App() {
     const {error}=await supabase.auth.signInWithOAuth({provider:"google",options:{redirectTo:window.location.origin,queryParams:{access_type:"offline",prompt:"select_account"}}});
     if(error){try{sessionStorage.removeItem("metroschedule_google_auth_pending");}catch{}setAuthMessage(error.message);setGoogleLoading(false);}
   }
-  if (window.location.pathname.replace(/\/$/, "") === "/share") return <SharedConversation/>;
+  if (window.location.pathname.replace(/\/$/, "") === "/share" || window.location.pathname.startsWith("/share/")) return <SharedConversation/>;
   const youtubeResult=new URLSearchParams(window.location.search).get("youtube");
   const legalPath=window.location.pathname.replace(/\/$/,"");
   if(legalPath==="/privacy"||legalPath==="/terms")return <LegalPage type={legalPath==="/privacy"?"privacy":"terms"}/>;
