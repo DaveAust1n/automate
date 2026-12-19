@@ -670,13 +670,26 @@ app.post<{ Body: AiChatBody }>("/ai/chat", async (request, reply) => {
       };
     }
 
-    const wantsYouTubeResearch = /\b(find|search|research|competitor|competitors|video links|links to videos|popular videos|top videos|similar videos|examples of videos|videos about|videos on|what videos|trending|trend|viral|currently popular|right now|this week|this month|what is working|what\x27s working|driving views|getting views|going viral|content formats|video styles|latest videos|current videos)\b/i.test(message);
+    const history = Array.isArray(request.body.history)
+      ? request.body.history.filter((item) =>
+          item && (item.role === "user" || item.role === "assistant") &&
+          typeof item.content === "string" && item.content.length <= 4000
+        ).slice(-10)
+      : [];
+    const researchTrigger = /\\b(find|search|research|competitor|competitors|video links|links to videos|popular videos|top videos|similar videos|examples of videos|videos about|videos on|what videos|trending|trend|viral|currently popular|right now|this week|this month|what is working|what\\x27s working|driving views|getting views|going viral|content formats|video styles|latest videos|current videos)\\b/i;
+    const currentMessageRequestsResearch = researchTrigger.test(message);
+    const previousResearchRequest = [...history].reverse().find((item) => item.role === "user" && researchTrigger.test(item.content));
+    const isResearchFollowUp = Boolean(previousResearchRequest && /\\b(make|focus|filter|limit|orient|oriented|specific|only|instead|nigerian|nigeria|local|regional|shorts|long.form|recent|newer|older|more|less|those|these|same|show)\\b/i.test(message));
+    const wantsYouTubeResearch = currentMessageRequestsResearch || isResearchFollowUp;
+    const researchPrompt = currentMessageRequestsResearch || !previousResearchRequest
+      ? message
+      : `${previousResearchRequest.content}\\nFollow-up refinement: ${message}`;
     let researchVideos: YouTubeResearchVideo[] = [];
     let researchError: string | null = null;
     let researchMeta: { topic: string; timeframeDays: number; ranking: string; candidatesFetched: number } | null = null;
     if (wantsYouTubeResearch) {
       try {
-        const research = await researchPublicYouTubeVideos(message, youtubeDataApiKey ?? "");
+        const research = await researchPublicYouTubeVideos(researchPrompt, youtubeDataApiKey ?? "");
         researchVideos = research.videos;
         researchMeta = { ...research.intent, candidatesFetched: research.candidatesFetched };
       } catch (error) {
@@ -684,13 +697,6 @@ app.post<{ Body: AiChatBody }>("/ai/chat", async (request, reply) => {
         request.log.warn({ err: error }, "Public YouTube research unavailable");
       }
     }
-
-    const history = Array.isArray(request.body.history)
-      ? request.body.history.filter((item) =>
-          item && (item.role === "user" || item.role === "assistant") &&
-          typeof item.content === "string" && item.content.length <= 4000
-        ).slice(-10)
-      : [];
 
     const conversationalStyle = [
       "You are MetroSchedule AI. Speak like a sharp, helpful person who understands YouTube—not like a formal chatbot, corporate help desk, or textbook.",
