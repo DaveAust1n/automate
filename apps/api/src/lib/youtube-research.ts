@@ -102,7 +102,7 @@ function scoreVideos(videos: RawVideo[], intent: Intent): YouTubeResearchVideo[]
       : intent.ranking === "breakout" ? outlier*0.55 + velocity*0.3 + x.relevance*0.15
       : velocity*0.45 + outlier*0.3 + engagement*0.1 + x.relevance*0.15;
     return { videoId:x.video.videoId,title:x.video.title,channelTitle:x.video.channelTitle,channelId:x.video.channelId,publishedAt:x.video.publishedAt,description:x.video.description,thumbnailUrl:x.video.thumbnailUrl,videoUrl:x.video.videoUrl,viewCount:x.video.viewCount,likeCount:x.video.likeCount,commentCount:x.video.commentCount,duration:x.video.duration,viewsPerHour:Math.round(x.velocity),outlierScore:x.outlier === null ? null : Number(x.outlier.toFixed(2)),engagementRate:x.engagement === null ? null : Number(x.engagement.toFixed(4)),researchScore:Number(score.toFixed(4)) };
-  }).sort((a,b)=>(b.researchScore ?? 0)-(a.researchScore ?? 0)).slice(0,12);
+  }).sort((a,b)=>(b.researchScore ?? 0)-(a.researchScore ?? 0)).slice(0,50);
 }
 export async function searchPublicYouTubeVideos(options: SearchOptions): Promise<YouTubeResearchVideo[]> {
   const query = options.query.trim().slice(0,180);
