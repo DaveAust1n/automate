@@ -100,7 +100,7 @@ export default function AiStudio({ session }: { session: Session }) {
       const bytes = new TextEncoder().encode(payload);
       let binary = "";
       for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-      const encoded = btoa(binary).replace(/\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+      const encoded = btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
       const url = `${window.location.origin}/share#${encoded}`;
       if (url.length > 60000) { setError("This conversation is too long to create a share link. Try starting a shorter conversation."); return; }
       await navigator.clipboard.writeText(url);
