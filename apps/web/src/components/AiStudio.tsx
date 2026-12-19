@@ -20,7 +20,8 @@ export default function AiStudio({ session }: { session: Session }) {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [copiedIndex, setCopiedIndex] = useState<number | null>(null);\n  const [shareCopied, setShareCopied] = useState(false);
+  const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+  const [shareCopied, setShareCopied] = useState(false);
   const transcriptRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -90,7 +91,27 @@ export default function AiStudio({ session }: { session: Session }) {
     }
   }
 
-  async function shareConversation() {\n    if (!turns.length) return;\n    const confirmed = window.confirm("Anyone with this link can view the messages in this conversation. Do not share sensitive or private information. Continue?");\n    if (!confirmed) return;\n    try {\n      const payload = JSON.stringify({ version: 1, mode, turns: turns.map(({ role, content, videos }) => ({ role, content, videos: videos ?? [] })) });\n      const bytes = new TextEncoder().encode(payload);\n      let binary = "";\n      for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));\n      const encoded = btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");\n      const url = `${window.location.origin}/share#${encoded}`;\n      if (url.length > 60000) { setError("This conversation is too long to create a share link. Try starting a shorter conversation."); return; }\n      await navigator.clipboard.writeText(url);\n      setShareCopied(true);\n      window.setTimeout(() => setShareCopied(false), 2200);\n    } catch {\n      setError("Could not create or copy the share link. Check your browser clipboard permissions and try again.");\n    }\n  }\n\n  async function copyAnswer(content: string, index: number) {
+  async function shareConversation() {
+    if (!turns.length) return;
+    const confirmed = window.confirm("Anyone with this link can view the messages in this conversation. Do not share sensitive or private information. Continue?");
+    if (!confirmed) return;
+    try {
+      const payload = JSON.stringify({ version: 1, mode, turns: turns.map(({ role, content, videos }) => ({ role, content, videos: videos ?? [] })) });
+      const bytes = new TextEncoder().encode(payload);
+      let binary = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      const encoded = btoa(binary).replace(/\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+      const url = `${window.location.origin}/share#${encoded}`;
+      if (url.length > 60000) { setError("This conversation is too long to create a share link. Try starting a shorter conversation."); return; }
+      await navigator.clipboard.writeText(url);
+      setShareCopied(true);
+      window.setTimeout(() => setShareCopied(false), 2200);
+    } catch {
+      setError("Could not create or copy the share link. Check your browser clipboard permissions and try again.");
+    }
+  }
+
+  async function copyAnswer(content: string, index: number) {
     try {
       await navigator.clipboard.writeText(content);
       setCopiedIndex(index);
