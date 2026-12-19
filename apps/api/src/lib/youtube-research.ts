@@ -80,8 +80,8 @@ function scoreVideos(videos: RawVideo[], intent: Intent): YouTubeResearchVideo[]
   const eligible = videos.flatMap(video => {
     const published = Date.parse(video.publishedAt);
     if (!Number.isFinite(published) || published < cutoff) return [];
-    if (intent.format === "short" && video.durationSeconds > 60) return [];
-    if (intent.format === "long" && video.durationSeconds <= 60) return [];
+    if (intent.format === "short" && video.durationSeconds > 180) return [];
+    if (intent.format === "long" && video.durationSeconds <= 180) return [];
     const relevance = relevanceScore(video,intent);
     if (relevance < 0.25) return [];
     const hours = Math.max(1,(Date.now() - published) / 3_600_000), views = video.viewCount ?? 0;
