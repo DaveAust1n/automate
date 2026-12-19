@@ -3,7 +3,8 @@ import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { ArrowRight, BarChart3, CalendarDays, Check, ChevronRight, Eye, EyeOff, Menu, Moon, Play, ShieldCheck, Smartphone, Sparkles, Sun, Youtube, X } from "lucide-react";
 import Dashboard from "./components/Dashboard";
-import LegalPage from "./components/LegalPage";\nimport SharedConversation from "./components/SharedConversation";
+import LegalPage from "./components/LegalPage";
+import SharedConversation from "./components/SharedConversation";
 import { isSupabaseConfigured, setRememberSession, supabase } from "./lib/supabase";
 
 type Theme = "light" | "dark" | "system";
@@ -112,7 +113,8 @@ function App() {
     const {error}=await supabase.auth.signInWithOAuth({provider:"google",options:{redirectTo:window.location.origin,queryParams:{access_type:"offline",prompt:"select_account"}}});
     if(error){try{sessionStorage.removeItem("metroschedule_google_auth_pending");}catch{}setAuthMessage(error.message);setGoogleLoading(false);}
   }
-  if(window.location.pathname.replace(/\\/$/,"")==="/share")return <SharedConversation/>;\n  if (window.location.pathname.replace(/\/$/, "") === "/share") return <SharedConversation/>;
+  if(window.location.pathname.replace(/\\/$/,"")==="/share")return <SharedConversation/>;
+  if (window.location.pathname.replace(/\/$/, "") === "/share") return <SharedConversation/>;
   const youtubeResult=new URLSearchParams(window.location.search).get("youtube");
   const legalPath=window.location.pathname.replace(/\/$/,"");
   if(legalPath==="/privacy"||legalPath==="/terms")return <LegalPage type={legalPath==="/privacy"?"privacy":"terms"}/>;
