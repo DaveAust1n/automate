@@ -110,7 +110,6 @@ export default function AiStudio({ session }: { session: Session }) {
           <p className="muted">Plan smarter content and understand your channel with AI.</p>
         </div>
         <div className="ai-heading-actions">{turns.length > 0 && <button className="ai-share-chat" type="button" onClick={() => void shareConversation()} disabled={loading}><Share2 size={14}/>{shareCopied ? "Link copied" : "Share chat"}</button>}<button className="ai-new-chat" type="button" onClick={newChat} disabled={loading}><Plus size={14}/> New chat</button></div>
-        </div>
       </div>
       <div className="ai-mode-switch" role="group" aria-label="AI mode">
         <button className={mode === "general" ? "selected" : ""} onClick={() => changeMode("general")} type="button"><Sparkles size={15}/> General YouTube</button>
