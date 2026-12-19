@@ -683,7 +683,7 @@ app.post<{ Body: AiChatBody }>("/ai/chat", async (request, reply) => {
     const previousResearchRequest = [...history].reverse().find((item) => item.role === "user" && isResearchPrompt(item.content));
     const isResearchFollowUp = Boolean(previousResearchRequest && /\b(make|focus|filter|limit|orient|oriented|specific|only|instead|nigerian|nigeria|local|regional|shorts?|long.form|recent|newer|older|more|less|those|these|same|show|food|gaming|beauty|fitness|examples?)\b/i.test(message));
     const wantsYouTubeResearch = mode === "general" && !explicitNoResearch && (currentMessageRequestsResearch || isResearchFollowUp);
-    const researchPrompt = currentMessageRequestsResearch || !previousResearchRequest ? message : previousResearchRequest.content + "\nFollow-up refinement: " + message;
+    const researchPrompt = isResearchFollowUp && previousResearchRequest ? previousResearchRequest.content + "\nFollow-up refinement: " + message : message;
     let researchVideos: YouTubeResearchVideo[] = [];
     let researchError: string | null = null;
     let researchMeta: { topic: string; timeframeDays: number; ranking: string; candidatesFetched: number } | null = null;
