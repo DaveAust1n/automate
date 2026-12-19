@@ -98,6 +98,52 @@ app.get("/health", async () => ({
   timestamp: new Date().toISOString(),
 }));
 
+// Public, read-only conversation sharing. Writes require a valid MetroSchedule session;
+// reads use an unguessable short ID and the server-side Supabase service role.
+app.post<{ Body: { mode?: string; turns?: Array<{ role?: string; content?: string; videos?: unknown[] }> } }>("/share", async (request, reply) => {
+  try {
+    const user = await authenticatedUser(request.headers.authorization);
+    if (!user) return reply.code(401).send({ error: "Sign in to share a conversation." });
+    const body = request.body;
+    if (!body || !Array.isArray(body.turns) || body.turns.length < 1 || body.turns.length > 100) {
+      return reply.code(400).send({ error: "A valid conversation is required." });
+    }
+    const turns = body.turns.map((turn) => {
+      if (!turn || (turn.role !== "user" && turn.role !== "assistant") ||
+          typeof turn.content !== "string" || turn.content.length > 20000) {
+        throw new Error("The conversation contains an invalid message.");
+      }
+      return { role: turn.role, content: turn.content, videos: Array.isArray(turn.videos) ? turn.videos.slice(0, 20) : [] };
+    });
+    const payload = { version: 1, mode: body.mode === "channel" ? "channel" : "general", turns };
+    if (Buffer.byteLength(JSON.stringify(payload), "utf8") > 250000) {
+      return reply.code(413).send({ error: "This conversation is too large to share." });
+    }
+    const id = randomBytes(6).toString("base64url");
+    const { error } = await adminSupabase!.from("shared_conversations").insert({
+      id, owner_id: user.id, payload,
+    });
+    if (error) throw error;
+    return reply.send({ id });
+  } catch (error) {
+    request.log.error({ err: error }, "Could not create shared conversation");
+    return reply.code(500).send({ error: error instanceof Error ? error.message : "Could not create a share link." });
+  }
+});
+
+app.get<{ Params: { id: string } }>("/share/:id", async (request, reply) => {
+  const id = request.params.id;
+  if (!/^[A-Za-z0-9_-]{8}$/.test(id)) return reply.code(404).send({ error: "Shared conversation not found." });
+  const { data, error } = await adminSupabase!.from("shared_conversations")
+    .select("payload").eq("id", id).maybeSingle();
+  if (error) {
+    request.log.error({ err: error }, "Could not retrieve shared conversation");
+    return reply.code(500).send({ error: "Could not load this shared conversation." });
+  }
+  if (!data?.payload) return reply.code(404).send({ error: "Shared conversation not found." });
+  return reply.send(data.payload);
+});
+
 app.post("/auth/youtube/start", async (request, reply) => {
   try {
     assertOAuthConfigured();
