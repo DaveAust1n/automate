@@ -4,8 +4,9 @@ import type { Session } from "@supabase/supabase-js";
 import { Bot, Send, Sparkles, Youtube, Lightbulb, FileText, WandSparkles, Plus, Copy, Check } from "lucide-react";
 
 type Mode = "general" | "channel";
-type Turn = { role: "user" | "assistant"; content: string };
-type ChatResponse = { answer?: string; error?: string };
+type ResearchVideo = { videoId: string; title: string; channelTitle: string; publishedAt: string | null; thumbnailUrl: string | null; videoUrl: string; viewCount: number | null; likeCount: number | null; commentCount: number | null; duration: string | null };
+type Turn = { role: "user" | "assistant"; content: string; videos?: ResearchVideo[] };
+type ChatResponse = { answer?: string; error?: string; videos?: ResearchVideo[]; researchStatus?: string; researchError?: string | null };
 
 const suggestions = [
   { icon: Lightbulb, title: "Find video ideas", prompt: "Help me come up with YouTube video ideas. Ask me about my niche or audience if you need to." },
@@ -56,7 +57,7 @@ export default function AiStudio({ session }: { session: Session }) {
         if (response.status === 401) throw new Error("Your session has expired. Sign out and sign in again.");
         throw new Error(payload.error ?? `AI request failed (HTTP ${response.status}). Please try again.`);
       }
-      setTurns([...next, { role: "assistant", content: payload.answer }]);
+      setTurns([...next, { role: "assistant", content: payload.answer, videos: payload.videos ?? [] }]);
     } catch (err) {
       setTurns(previous);
       setInput(message);
@@ -144,6 +145,13 @@ export default function AiStudio({ session }: { session: Session }) {
                 <span className="turn-avatar">{turn.role === "user" ? "YOU" : <Sparkles size={15}/>}</span>
                 <div className="turn-body">
                   <div className="turn-content">{turn.content}</div>
+                  {turn.role === "assistant" && !!turn.videos?.length && <div className="ai-research-results" aria-label="YouTube research results">{turn.videos.map((video) => (
+                    <a className="ai-research-card" href={video.videoUrl} target="_blank" rel="noreferrer" key={video.videoId}>
+                      {video.thumbnailUrl && <img src={video.thumbnailUrl} alt="" loading="lazy"/>}
+                      <span className="ai-research-card-copy"><strong>{video.title}</strong><small>{video.channelTitle}{video.viewCount !== null ? ` · ${video.viewCount.toLocaleString()} views` : ""}{video.publishedAt ? ` · ${new Date(video.publishedAt).toLocaleDateString()}` : ""}</small></span>
+                      <span className="ai-research-open">Watch ↗</span>
+                    </a>
+                  ))}</div>}
                   {turn.role === "assistant" && <div className="turn-meta"><span>MetroSchedule AI</span><button type="button" onClick={() => void copyAnswer(turn.content, index)} aria-label="Copy response">{copiedIndex === index ? <Check size={13}/> : <Copy size={13}/>} {copiedIndex === index ? "Copied" : "Copy"}</button></div>}
                 </div>
               </article>
