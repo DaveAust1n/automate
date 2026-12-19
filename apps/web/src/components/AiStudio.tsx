@@ -4,7 +4,7 @@ import type { Session } from "@supabase/supabase-js";
 import { Bot, Send, Sparkles, Youtube, Lightbulb, FileText, WandSparkles, Plus, Copy, Check, Share2 } from "lucide-react";
 
 type Mode = "general" | "channel";
-type ResearchVideo = { videoId: string; title: string; channelTitle: string; publishedAt: string | null; thumbnailUrl: string | null; videoUrl: string; viewCount: number | null; likeCount: number | null; commentCount: number | null; duration: string | null };
+type ResearchVideo = { videoId: string; title: string; channelTitle: string; publishedAt: string | null; thumbnailUrl: string | null; videoUrl: string; viewCount: number | null; likeCount: number | null; commentCount: number | null; duration: string | null; viewsPerHour?: number | null; outlierScore?: number | null; engagementRate?: number | null; researchScore?: number | null };
 type Turn = { role: "user" | "assistant"; content: string; videos?: ResearchVideo[] };
 type ChatResponse = { answer?: string; error?: string; videos?: ResearchVideo[]; researchStatus?: string; researchError?: string | null };
 
@@ -167,7 +167,7 @@ export default function AiStudio({ session }: { session: Session }) {
                   {turn.role === "assistant" && !!turn.videos?.length && <div className="ai-research-results" aria-label="YouTube research results">{turn.videos.map((video) => (
                     <a className="ai-research-card" href={video.videoUrl} target="_blank" rel="noreferrer" key={video.videoId}>
                       {video.thumbnailUrl && <img src={video.thumbnailUrl} alt="" loading="lazy"/>}
-                      <span className="ai-research-card-copy"><strong>{video.title}</strong><small>{video.channelTitle}{video.viewCount !== null ? ` · ${video.viewCount.toLocaleString()} views` : ""}{video.publishedAt ? ` · ${new Date(video.publishedAt).toLocaleDateString()}` : ""}</small></span>
+                      <span className="ai-research-card-copy"><strong>{video.title}</strong><small>{video.channelTitle}{video.viewCount !== null ? ` · ${video.viewCount.toLocaleString()} views` : ""}{video.publishedAt ? ` · ${new Date(video.publishedAt).toLocaleDateString()}` : ""}{video.viewsPerHour != null ? ` · ${video.viewsPerHour.toLocaleString()} avg. views/hr` : ""}{video.outlierScore != null ? ` · ${video.outlierScore.toFixed(1)}× channel subscribers` : ""}</small></span>
                       <span className="ai-research-open">Watch ↗</span>
                     </a>
                   ))}</div>}
