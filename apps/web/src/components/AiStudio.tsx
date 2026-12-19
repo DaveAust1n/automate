@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { Bot, Send, Sparkles, Youtube, Lightbulb, FileText, WandSparkles, Plus, Copy, Check } from "lucide-react";
+import { Bot, Send, Sparkles, Youtube, Lightbulb, FileText, WandSparkles, Plus, Copy, Check, Share2 } from "lucide-react";
 
 type Mode = "general" | "channel";
 type ResearchVideo = { videoId: string; title: string; channelTitle: string; publishedAt: string | null; thumbnailUrl: string | null; videoUrl: string; viewCount: number | null; likeCount: number | null; commentCount: number | null; duration: string | null };
@@ -20,7 +20,7 @@ export default function AiStudio({ session }: { session: Session }) {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+  const [copiedIndex, setCopiedIndex] = useState<number | null>(null);\n  const [shareCopied, setShareCopied] = useState(false);
   const transcriptRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -90,7 +90,7 @@ export default function AiStudio({ session }: { session: Session }) {
     }
   }
 
-  async function copyAnswer(content: string, index: number) {
+  async function shareConversation() {\n    if (!turns.length) return;\n    const confirmed = window.confirm("Anyone with this link can view the messages in this conversation. Do not share sensitive or private information. Continue?");\n    if (!confirmed) return;\n    try {\n      const payload = JSON.stringify({ version: 1, mode, turns: turns.map(({ role, content, videos }) => ({ role, content, videos: videos ?? [] })) });\n      const bytes = new TextEncoder().encode(payload);\n      let binary = "";\n      for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));\n      const encoded = btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");\n      const url = `${window.location.origin}/share#${encoded}`;\n      if (url.length > 60000) { setError("This conversation is too long to create a share link. Try starting a shorter conversation."); return; }\n      await navigator.clipboard.writeText(url);\n      setShareCopied(true);\n      window.setTimeout(() => setShareCopied(false), 2200);\n    } catch {\n      setError("Could not create or copy the share link. Check your browser clipboard permissions and try again.");\n    }\n  }\n\n  async function copyAnswer(content: string, index: number) {
     try {
       await navigator.clipboard.writeText(content);
       setCopiedIndex(index);
@@ -110,7 +110,7 @@ export default function AiStudio({ session }: { session: Session }) {
           <p className="muted">Plan smarter content and understand your channel with AI.</p>
         </div>
         <div className="ai-heading-actions">
-          <button className="ai-new-chat" type="button" onClick={newChat} disabled={loading}><Plus size={14}/> New chat</button>
+          <div className="ai-heading-actions">{turns.length > 0 && <button className="ai-share-chat" type="button" onClick={() => void shareConversation()} disabled={loading}><Share2 size={14}/>{shareCopied ? "Link copied" : "Share chat"}</button>}<button className="ai-new-chat" type="button" onClick={newChat} disabled={loading}><Plus size={14}/> New chat</button></div>
         </div>
       </div>
       <div className="ai-mode-switch" role="group" aria-label="AI mode">
