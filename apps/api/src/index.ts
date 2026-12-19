@@ -624,7 +624,7 @@ app.post<{ Body: AiChatBody }>("/ai/chat", async (request, reply) => {
       };
     }
 
-    const wantsYouTubeResearch = /\\b(find|search|research|competitor|competitors|video links|links to videos|popular videos|top videos|similar videos|examples of videos|videos about|videos on|what videos|trending|trend|viral|currently popular|right now|this week|this month|what is working|what\\x27s working|driving views|getting views|going viral|content formats|video styles|latest videos|current videos)\\b/i.test(message);
+    const wantsYouTubeResearch = /\b(find|search|research|competitor|competitors|video links|links to videos|popular videos|top videos|similar videos|examples of videos|videos about|videos on|what videos|trending|trend|viral|currently popular|right now|this week|this month|what is working|what\x27s working|driving views|getting views|going viral|content formats|video styles|latest videos|current videos)\b/i.test(message);
     let researchVideos: YouTubeResearchVideo[] = [];
     let researchError: string | null = null;
     let researchMeta: { topic: string; timeframeDays: number; ranking: string; candidatesFetched: number } | null = null;
