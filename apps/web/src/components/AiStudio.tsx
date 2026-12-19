@@ -96,18 +96,21 @@ export default function AiStudio({ session }: { session: Session }) {
     const confirmed = window.confirm("Anyone with this link can view the messages in this conversation. Do not share sensitive or private information. Continue?");
     if (!confirmed) return;
     try {
-      const payload = JSON.stringify({ version: 1, mode, turns: turns.map(({ role, content, videos }) => ({ role, content, videos: videos ?? [] })) });
-      const bytes = new TextEncoder().encode(payload);
-      let binary = "";
-      for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-      const encoded = btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
-      const url = `${window.location.origin}/share#${encoded}`;
-      if (url.length > 60000) { setError("This conversation is too long to create a share link. Try starting a shorter conversation."); return; }
+      const apiUrl = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "");
+      if (!apiUrl) throw new Error("The sharing service is not configured.");
+      const response = await fetch(`${apiUrl}/share`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ mode, turns: turns.map(({ role, content, videos }) => ({ role, content, videos: videos ?? [] })) }),
+      });
+      const result = await response.json().catch(() => ({})) as { id?: string; error?: string };
+      if (!response.ok || !result.id) throw new Error(result.error ?? "Could not create a share link.");
+      const url = `${window.location.origin}/share/${result.id}`;
       await navigator.clipboard.writeText(url);
       setShareCopied(true);
       window.setTimeout(() => setShareCopied(false), 2200);
-    } catch {
-      setError("Could not create or copy the share link. Check your browser clipboard permissions and try again.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create or copy the share link. Check your browser clipboard permissions and try again.");
     }
   }
 
