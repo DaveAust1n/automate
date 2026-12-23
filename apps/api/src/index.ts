@@ -463,9 +463,6 @@ app.post<{ Body: CommentReplyBody }>("/youtube/comments/reply", async (request, 
       return reply.code(400).send({ error: "Channel, parent comment and a reply under 10,000 characters are required." });
     }
     const accessToken = await userYouTubeAccessToken(channelId, user.id);
-    const result = await youtubeJson("https://www.googleapis.com/youtube/v3/comments?part=snippet", accessToken)
-      .catch(() => null);
-    void result;
     const response = await fetch("https://www.googleapis.com/youtube/v3/comments?part=snippet", {
       method: "POST",
       headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
