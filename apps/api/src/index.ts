@@ -657,7 +657,7 @@ app.post<{ Body: AiChatBody }>("/ai/chat", async (request, reply) => {
           .select("report_date,views,estimated_minutes_watched,average_view_duration_seconds,subscribers_gained,subscribers_lost,likes,comments,shares,impressions,impressions_ctr")
           .eq("channel_id", channel.id).gte("report_date", since).order("report_date", { ascending: false }).limit(35),
         adminSupabase.from("youtube_videos")
-          .select("id,title,published_at,duration_seconds,view_count,like_count,comment_count,privacy_status")
+          .select("id,youtube_video_id,title,published_at,duration_seconds,view_count,like_count,comment_count,privacy_status")
           .eq("channel_id", channel.id).order("published_at", { ascending: false }).limit(12),
       ]);
       if (analyticsResult.error) throw analyticsResult.error;
