@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { Bot, Send, Sparkles, Youtube, Lightbulb, FileText, WandSparkles, Plus, Copy, Check, Share2 } from "lucide-react";
+import { Bot, Send, Sparkles, Youtube, Lightbulb, FileText, WandSparkles, Plus, Copy, Check, Share2, ArrowUpRight, BarChart3, CalendarDays, MessageCircle, Search, Video, RefreshCw, Bookmark, Clock3, Target, ChevronRight, X } from "lucide-react";
 
 type Mode = "general" | "channel";
 type ResearchVideo = { videoId: string; title: string; channelTitle: string; publishedAt: string | null; thumbnailUrl: string | null; videoUrl: string; viewCount: number | null; likeCount: number | null; commentCount: number | null; duration: string | null; viewsPerHour?: number | null; outlierScore?: number | null; engagementRate?: number | null; researchScore?: number | null };
@@ -37,7 +37,7 @@ export default function AiStudio({ session }: { session: Session }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
-  const [shareCopied, setShareCopied] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);\n  const [selectedToolId, setSelectedToolId] = useState<string | null>(null);\n  const [savedItems, setSavedItems] = useState<Array<{ title: string; content: string; savedAt: number }>>([]);
   const transcriptRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -86,7 +86,7 @@ export default function AiStudio({ session }: { session: Session }) {
     }
   }
 
-  function changeMode(next: Mode) {
+  const selectedTool = creatorTools.find((tool) => tool.id === selectedToolId) ?? null;\n\n  function changeMode(next: Mode) {
     if (next === mode) return;
     setMode(next);
     setTurns([]);
@@ -162,21 +162,51 @@ export default function AiStudio({ session }: { session: Session }) {
           ? "Ask about YouTube strategy, ideas, titles, scripts and content planning. No channel connection needed."
           : "AI uses the analytics and videos currently synced from your connected YouTube channel. Sync your channel first for the most useful analysis."}
       </div>
-      <details className="ai-creator-tools" style={{ margin: "14px 0 18px", border: "1px solid var(--border, #e5e7eb)", borderRadius: 14, background: "var(--surface, #fff)", padding: "12px 14px" }}>
-        <summary style={{ cursor: "pointer", fontWeight: 700, display: "flex", alignItems: "center", gap: 9, listStyle: "none" }}>
-          <WandSparkles size={16}/> Creator tools <span style={{ marginLeft: "auto", opacity: .65, fontSize: 12, fontWeight: 500 }}>12 tools · open</span>
-        </summary>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))", gap: 9, marginTop: 14 }}>
+      <section className="creator-hub">
+        <div className="creator-hub-heading">
+          <div>
+            <div className="creator-kicker"><Sparkles size={13}/> YOUR YOUTUBE WORKSPACE</div>
+            <h2>Creator command centre</h2>
+            <p>Choose a workflow, give it direction, and build your next piece of content.</p>
+          </div>
+          <span className="creator-tool-count"><span/> 12 CREATOR TOOLS</span>
+        </div>
+        <div className="creator-tool-grid">
           {creatorTools.map((tool) => {
             const Icon = tool.icon;
-            return <button key={tool.id} type="button" disabled={loading} onClick={() => void sendMessage(undefined, tool.prompt, tool.mode)} style={{ textAlign: "left", display: "flex", flexDirection: "column", gap: 6, padding: "12px", border: "1px solid var(--border, #e5e7eb)", borderRadius: 11, background: "var(--surface-2, #f8fafc)", color: "inherit", cursor: loading ? "not-allowed" : "pointer" }}>
-              <span style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 700 }}><Icon size={16}/>{tool.title}</span>
-              <span style={{ fontSize: 12, lineHeight: 1.45, opacity: .72 }}>{tool.description}</span>
-              {tool.mode === "channel" && <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: ".04em", opacity: .65 }}>USES CONNECTED CHANNEL</span>}
+            const selected = selectedToolId === tool.id;
+            return <button key={tool.id} type="button" disabled={loading} aria-pressed={selected}
+              className={`creator-tool-card ${selected ? "selected" : ""}`}
+              onClick={() => setSelectedToolId(selected ? null : tool.id)}>
+              <span className="creator-tool-icon"><Icon size={19}/></span>
+              <span className="creator-tool-card-copy"><strong>{tool.title}</strong><small>{tool.description}</small></span>
+              <ChevronRight className="creator-tool-arrow" size={16}/>
+              {tool.mode === "channel" && <span className="creator-tool-tag">CHANNEL DATA</span>}
             </button>;
           })}
         </div>
-      </details>
+        {selectedTool && <div className="creator-workspace">
+          <div className="creator-workspace-top">
+            <div className="creator-workspace-title">
+              <span className="creator-tool-icon"><selectedTool.icon size={19}/></span>
+              <div><small>SELECTED WORKFLOW</small><h3>{selectedTool.title}</h3></div>
+            </div>
+            <button className="creator-close" type="button" onClick={() => setSelectedToolId(null)} aria-label="Close selected tool"><X size={17}/></button>
+          </div>
+          <p>{selectedTool.description}</p>
+          {selectedTool.mode === "channel" && <div className="creator-data-note"><BarChart3 size={15}/> Uses information available from your connected YouTube channel. Sync your channel for the best results.</div>}
+          <div className="creator-workspace-actions">
+            <button className="creator-run-button" type="button" disabled={loading} onClick={() => void sendMessage(undefined, selectedTool.prompt, selectedTool.mode)}>
+              <Sparkles size={15}/> {loading ? "Working…" : "Start with this tool"} <ArrowUpRight size={15}/>
+            </button>
+            <span>MetroSchedule AI will guide you through any details it needs.</span>
+          </div>
+        </div>}
+        {savedItems.length > 0 && <div className="creator-saved">
+          <div className="creator-saved-heading"><span><Bookmark size={14}/> Saved work</span><small>{savedItems.length} saved</small></div>
+          {savedItems.slice(0,3).map((item,index)=><button type="button" key={item.savedAt} onClick={()=>{setTurns([{role:"assistant",content:item.content}]);setMode("general");}}><span>{item.title}</span><small><Clock3 size={11}/> {new Date(item.savedAt).toLocaleString()}</small><ChevronRight size={14}/></button>)}
+        </div>}
+      </section>
       <div className="ai-chat-panel">
         {turns.length === 0 ? (
           <div className="ai-empty">
@@ -218,7 +248,7 @@ export default function AiStudio({ session }: { session: Session }) {
                       <span className="ai-research-open">Watch ↗</span>
                     </a>
                   ))}</div>}
-                  {turn.role === "assistant" && <div className="turn-meta"><span>MetroSchedule AI</span><button type="button" onClick={() => void copyAnswer(turn.content, index)} aria-label="Copy response">{copiedIndex === index ? <Check size={13}/> : <Copy size={13}/>} {copiedIndex === index ? "Copied" : "Copy"}</button></div>}
+                  {turn.role === "assistant" && <div className="turn-meta"><span>MetroSchedule AI</span><div className="turn-actions"><button type="button" onClick={() => void copyAnswer(turn.content, index)} aria-label="Copy response">{copiedIndex === index ? <Check size={13}/> : <Copy size={13}/>} {copiedIndex === index ? "Copied" : "Copy"}</button><button type="button" onClick={() => setSavedItems(items => [{title: turns[index-1]?.content.slice(0,54) || "Creator output",content:turn.content,savedAt:Date.now()},...items.filter(item=>item.content!==turn.content)])}><Bookmark size={13}/> Save</button>{index > 0 && <button type="button" onClick={() => void sendMessage(undefined, turns[index-1]?.content || "")}><RefreshCw size={13}/> Regenerate</button>}</div></div>}
                 </div>
               </article>
             ))}
