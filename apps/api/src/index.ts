@@ -679,8 +679,9 @@ app.post<{ Body: AiChatBody }>("/ai/chat", async (request, reply) => {
           });
           const refreshed = await refreshResponse.json() as GoogleTokenResponse;
           if (!refreshResponse.ok || !refreshed.access_token) throw new Error(refreshed.error ?? "YouTube authorisation could not be refreshed.");
+          const refreshedAccessToken = refreshed.access_token;
           await adminSupabase.from("youtube_oauth_tokens").update({
-            access_token_ciphertext: encryptToken(refreshed.access_token),
+            access_token_ciphertext: encryptToken(refreshedAccessToken),
             expires_at: new Date(Date.now() + (refreshed.expires_in ?? 3600) * 1000).toISOString(),
             updated_at: new Date().toISOString(),
           }).eq("channel_id", channel.id);
@@ -697,7 +698,7 @@ app.post<{ Body: AiChatBody }>("/ai/chat", async (request, reply) => {
                 filters: "video==" + video.youtube_video_id,
                 sort: "elapsedVideoTimeRatio", maxResults: "200",
               });
-              const report = await youtubeJson("https://youtubeanalytics.googleapis.com/v2/reports?" + params, refreshed.access_token);
+              const report = await youtubeJson("https://youtubeanalytics.googleapis.com/v2/reports?" + params, refreshedAccessToken);
               return { videoId: video.youtube_video_id, title: video.title, rows: report.rows ?? [], error: null };
             } catch (error) {
               return { videoId: video.youtube_video_id, title: video.title, rows: [], error: error instanceof Error ? error.message : "Retention report unavailable." };
