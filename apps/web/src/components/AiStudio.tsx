@@ -37,7 +37,9 @@ export default function AiStudio({ session }: { session: Session }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
-  const [shareCopied, setShareCopied] = useState(false);\n  const [selectedToolId, setSelectedToolId] = useState<string | null>(null);\n  const [savedItems, setSavedItems] = useState<Array<{ title: string; content: string; savedAt: number }>>([]);
+  const [shareCopied, setShareCopied] = useState(false);
+  const [selectedToolId, setSelectedToolId] = useState<string | null>(null);
+  const [savedItems, setSavedItems] = useState<Array<{ title: string; content: string; savedAt: number }>>([]);
   const transcriptRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -86,7 +88,9 @@ export default function AiStudio({ session }: { session: Session }) {
     }
   }
 
-  const selectedTool = creatorTools.find((tool) => tool.id === selectedToolId) ?? null;\n\n  function changeMode(next: Mode) {
+  const selectedTool = creatorTools.find((tool) => tool.id === selectedToolId) ?? null;
+
+  function changeMode(next: Mode) {
     if (next === mode) return;
     setMode(next);
     setTurns([]);
