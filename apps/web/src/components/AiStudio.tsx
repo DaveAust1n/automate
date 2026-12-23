@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { Bot, Send, Sparkles, Youtube, Lightbulb, FileText, WandSparkles, Plus, Copy, Check, Share2 } from "lucide-react";
+import { Bot, Send, Sparkles, Youtube, Lightbulb, FileText, WandSparkles, Plus, Copy, Check, Share2, ArrowUpRight, BarChart3, RefreshCw, Bookmark, Clock3, ChevronRight, X } from "lucide-react";
 
 type Mode = "general" | "channel";
 type ResearchVideo = { videoId: string; title: string; channelTitle: string; publishedAt: string | null; thumbnailUrl: string | null; videoUrl: string; viewCount: number | null; likeCount: number | null; commentCount: number | null; duration: string | null; viewsPerHour?: number | null; outlierScore?: number | null; engagementRate?: number | null; researchScore?: number | null };
@@ -14,6 +14,22 @@ const suggestions = [
   { icon: FileText, title: "Build a video script", prompt: "Help me write a YouTube video script. First, ask me what topic the video is about." }
 ];
 
+
+const creatorTools = [
+  { id: "ideas", title: "Video ideas", description: "Find follow-up ideas using your channel's measured performance.", mode: "channel" as Mode, icon: Lightbulb, prompt: "Analyse my connected channel's available video and performance data. Suggest 10 specific follow-up YouTube video ideas that fit the channel. Explain the evidence behind each idea, distinguish data from interpretation, and state clearly when the data is insufficient. If no channel data is available, ask me to sync my channel." },
+  { id: "script", title: "Video script", description: "Build a structured script for a video.", mode: "general" as Mode, icon: FileText, prompt: "Help me create a complete YouTube video script. First ask me for the topic, target audience and intended video length, one question at a time. Then create a structured script with a strong opening, clear sections, transitions and a natural closing." },
+  { id: "hook", title: "Opening hooks", description: "Generate stronger openings that earn attention.", mode: "general" as Mode, icon: Sparkles, prompt: "Help me create 10 distinct opening hooks for my YouTube video. Ask for the topic and audience if missing. Make the hooks specific, truthful and natural; explain briefly what makes each one effective." },
+  { id: "title", title: "Title workshop", description: "Generate accurate, compelling title options.", mode: "general" as Mode, icon: WandSparkles, prompt: "Act as my YouTube title editor. Ask for the video topic or draft if missing, then generate 10 distinct, compelling and accurate title options. Explain the angle behind the strongest three and avoid misleading clickbait." },
+  { id: "thumbnail", title: "Thumbnail concepts", description: "Develop visual directions and concise thumbnail text.", mode: "general" as Mode, icon: Youtube, prompt: "Develop three distinct YouTube thumbnail concepts for my video. Ask for the topic and target audience if missing. For each concept, describe the focal subject, composition, visual contrast, emotion or curiosity angle, and 2–4 words of optional thumbnail text. Do not claim to have generated an image." },
+  { id: "shorts", title: "Shorts planner", description: "Turn a script or transcript into short-form concepts.", mode: "general" as Mode, icon: WandSparkles, prompt: "Help me repurpose my long-form YouTube content into YouTube Shorts. Ask me to provide the script or transcript if I have not supplied it. Identify suitable standalone moments, propose concise opening hooks, draft short scripts and suggest captions. Do not claim to have edited or exported video clips." },
+  { id: "seo", title: "YouTube SEO", description: "Prepare descriptions, tags and chapters.", mode: "general" as Mode, icon: FileText, prompt: "Prepare YouTube metadata for my video: a clear search-friendly description, relevant tags, suggested chapters with timestamps only when I provide enough timing information, and a concise pinned-comment idea. Ask for the topic or transcript if missing. Never invent timestamps or claim rankings are guaranteed." },
+  { id: "reply", title: "Comment replies", description: "Draft thoughtful replies in your channel's voice.", mode: "general" as Mode, icon: Bot, prompt: "Help me draft natural, respectful replies to YouTube comments. Ask me to paste the comment(s) and describe my preferred channel voice if they are missing. Provide concise reply options; do not post anything or claim to have replied." },
+  { id: "retention", title: "Retention analysis", description: "Interpret retention data returned for your videos.", mode: "channel" as Mode, icon: Youtube, prompt: "Analyse the audience-retention information available for my connected YouTube channel. Identify measured drop-off or strong-retention points only where the supplied data supports them, explain possible interpretations as hypotheses, and suggest specific improvements. If retention rows are unavailable in the connected-channel context, tell me exactly what data is missing instead of inventing a retention curve." },
+  { id: "stats", title: "Channel stats", description: "Explain performance using synced channel metrics.", mode: "channel" as Mode, icon: Lightbulb, prompt: "Summarise my connected YouTube channel's available statistics for the latest period in the supplied data. Highlight changes, strongest videos and practical implications. Clearly label unavailable metrics and do not invent revenue, demographics, CTR, traffic sources or retention." },
+  { id: "plan", title: "Publishing plan", description: "Create a realistic content calendar.", mode: "general" as Mode, icon: Sparkles, prompt: "Build a practical YouTube publishing plan for me. Ask about my niche, publishing capacity and preferred frequency if missing. Create a realistic calendar with video topics, formats, preparation steps and repurposing opportunities. Do not assume I can publish more often than I say." },
+  { id: "humanize", title: "Humanise writing", description: "Make scripts and descriptions sound natural.", mode: "general" as Mode, icon: WandSparkles, prompt: "Act as my YouTube script editor. Ask me to paste the script, description or voiceover text if it is missing. Rewrite it to sound natural, clear and engaging while preserving the original meaning, facts and personality. Do not add unsupported claims." }
+];
+
 export default function AiStudio({ session }: { session: Session }) {
   const [mode, setMode] = useState<Mode>("general");
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -22,17 +38,21 @@ export default function AiStudio({ session }: { session: Session }) {
   const [error, setError] = useState("");
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const [shareCopied, setShareCopied] = useState(false);
+  const [selectedToolId, setSelectedToolId] = useState<string | null>(null);
+  const [savedItems, setSavedItems] = useState<Array<{ title: string; content: string; savedAt: number }>>([]);
   const transcriptRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     transcriptRef.current?.scrollTo({ top: transcriptRef.current.scrollHeight, behavior: "smooth" });
   }, [turns, loading]);
 
-  async function sendMessage(event?: FormEvent<HTMLFormElement>, preset?: string) {
+  async function sendMessage(event?: FormEvent<HTMLFormElement>, preset?: string, modeOverride?: Mode) {
     event?.preventDefault();
     const message = (preset ?? input).trim();
     if (!message || loading) return;
-    const previous = turns;
+    const requestMode = modeOverride ?? mode;
+    const previous = requestMode === mode ? turns : [];
+    if (requestMode !== mode) setMode(requestMode);
     const next: Turn[] = [...previous, { role: "user", content: message }];
     setTurns(next);
     setInput("");
@@ -48,7 +68,7 @@ export default function AiStudio({ session }: { session: Session }) {
           Authorization: `Bearer ${session.access_token}`,
         },
         body: JSON.stringify({
-          mode,
+          mode: requestMode,
           message,
           history: previous.slice(-10).map(({ role, content }) => ({ role, content })),
         }),
@@ -67,6 +87,8 @@ export default function AiStudio({ session }: { session: Session }) {
       setLoading(false);
     }
   }
+
+  const selectedTool = creatorTools.find((tool) => tool.id === selectedToolId) ?? null;
 
   function changeMode(next: Mode) {
     if (next === mode) return;
@@ -144,6 +166,51 @@ export default function AiStudio({ session }: { session: Session }) {
           ? "Ask about YouTube strategy, ideas, titles, scripts and content planning. No channel connection needed."
           : "AI uses the analytics and videos currently synced from your connected YouTube channel. Sync your channel first for the most useful analysis."}
       </div>
+      <section className="creator-hub">
+        <div className="creator-hub-heading">
+          <div>
+            <div className="creator-kicker"><Sparkles size={13}/> YOUR YOUTUBE WORKSPACE</div>
+            <h2>Creator command centre</h2>
+            <p>Choose a workflow, give it direction, and build your next piece of content.</p>
+          </div>
+          <span className="creator-tool-count"><span/> 12 CREATOR TOOLS</span>
+        </div>
+        <div className="creator-tool-grid">
+          {creatorTools.map((tool) => {
+            const Icon = tool.icon;
+            const selected = selectedToolId === tool.id;
+            return <button key={tool.id} type="button" disabled={loading} aria-pressed={selected}
+              className={`creator-tool-card ${selected ? "selected" : ""}`}
+              onClick={() => setSelectedToolId(selected ? null : tool.id)}>
+              <span className="creator-tool-icon"><Icon size={19}/></span>
+              <span className="creator-tool-card-copy"><strong>{tool.title}</strong><small>{tool.description}</small></span>
+              <ChevronRight className="creator-tool-arrow" size={16}/>
+              {tool.mode === "channel" && <span className="creator-tool-tag">CHANNEL DATA</span>}
+            </button>;
+          })}
+        </div>
+        {selectedTool && <div className="creator-workspace">
+          <div className="creator-workspace-top">
+            <div className="creator-workspace-title">
+              <span className="creator-tool-icon"><selectedTool.icon size={19}/></span>
+              <div><small>SELECTED WORKFLOW</small><h3>{selectedTool.title}</h3></div>
+            </div>
+            <button className="creator-close" type="button" onClick={() => setSelectedToolId(null)} aria-label="Close selected tool"><X size={17}/></button>
+          </div>
+          <p>{selectedTool.description}</p>
+          {selectedTool.mode === "channel" && <div className="creator-data-note"><BarChart3 size={15}/> Uses information available from your connected YouTube channel. Sync your channel for the best results.</div>}
+          <div className="creator-workspace-actions">
+            <button className="creator-run-button" type="button" disabled={loading} onClick={() => void sendMessage(undefined, selectedTool.prompt, selectedTool.mode)}>
+              <Sparkles size={15}/> {loading ? "Working…" : "Start with this tool"} <ArrowUpRight size={15}/>
+            </button>
+            <span>MetroSchedule AI will guide you through any details it needs.</span>
+          </div>
+        </div>}
+        {savedItems.length > 0 && <div className="creator-saved">
+          <div className="creator-saved-heading"><span><Bookmark size={14}/> Saved work</span><small>{savedItems.length} saved</small></div>
+          {savedItems.slice(0,3).map((item,index)=><button type="button" key={item.savedAt} onClick={()=>{setTurns([{role:"assistant",content:item.content}]);setMode("general");}}><span>{item.title}</span><small><Clock3 size={11}/> {new Date(item.savedAt).toLocaleString()}</small><ChevronRight size={14}/></button>)}
+        </div>}
+      </section>
       <div className="ai-chat-panel">
         {turns.length === 0 ? (
           <div className="ai-empty">
@@ -185,7 +252,7 @@ export default function AiStudio({ session }: { session: Session }) {
                       <span className="ai-research-open">Watch ↗</span>
                     </a>
                   ))}</div>}
-                  {turn.role === "assistant" && <div className="turn-meta"><span>MetroSchedule AI</span><button type="button" onClick={() => void copyAnswer(turn.content, index)} aria-label="Copy response">{copiedIndex === index ? <Check size={13}/> : <Copy size={13}/>} {copiedIndex === index ? "Copied" : "Copy"}</button></div>}
+                  {turn.role === "assistant" && <div className="turn-meta"><span>MetroSchedule AI</span><div className="turn-actions"><button type="button" onClick={() => void copyAnswer(turn.content, index)} aria-label="Copy response">{copiedIndex === index ? <Check size={13}/> : <Copy size={13}/>} {copiedIndex === index ? "Copied" : "Copy"}</button><button type="button" onClick={() => setSavedItems(items => [{title: turns[index-1]?.content.slice(0,54) || "Creator output",content:turn.content,savedAt:Date.now()},...items.filter(item=>item.content!==turn.content)])}><Bookmark size={13}/> Save</button>{index > 0 && <button type="button" onClick={() => void sendMessage(undefined, turns[index-1]?.content || "")}><RefreshCw size={13}/> Regenerate</button>}</div></div>}
                 </div>
               </article>
             ))}
