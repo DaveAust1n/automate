@@ -662,10 +662,57 @@ app.post<{ Body: AiChatBody }>("/ai/chat", async (request, reply) => {
       ]);
       if (analyticsResult.error) throw analyticsResult.error;
       if (videosResult.error) throw videosResult.error;
+      let audienceRetention: { requested: boolean; videos: any[]; error: string | null } = { requested: false, videos: [], error: null };
+      if (/\b(retention|audience retention|drop[- ]off|watch ratio)\b/i.test(message)) {
+        audienceRetention.requested = true;
+        try {
+          const { data: storedToken, error: storedTokenError } = await adminSupabase.from("youtube_oauth_tokens")
+            .select("refresh_token_ciphertext").eq("channel_id", channel.id).single();
+          if (storedTokenError || !storedToken?.refresh_token_ciphertext) throw new Error("Reconnect your YouTube channel to retrieve audience-retention reports.");
+          const refreshResponse = await fetch("https://oauth2.googleapis.com/token", {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: new URLSearchParams({
+              client_id: googleClientId!, client_secret: googleClientSecret!,
+              refresh_token: decryptToken(storedToken.refresh_token_ciphertext), grant_type: "refresh_token"
+            }),
+          });
+          const refreshed = await refreshResponse.json() as GoogleTokenResponse;
+          if (!refreshResponse.ok || !refreshed.access_token) throw new Error(refreshed.error ?? "YouTube authorisation could not be refreshed.");
+          await adminSupabase.from("youtube_oauth_tokens").update({
+            access_token_ciphertext: encryptToken(refreshed.access_token),
+            expires_at: new Date(Date.now() + (refreshed.expires_in ?? 3600) * 1000).toISOString(),
+            updated_at: new Date().toISOString(),
+          }).eq("channel_id", channel.id);
+          const endDate = new Date(Date.now() - 3 * 86400000);
+          const startDate = new Date(endDate.getTime() - 27 * 86400000);
+          const date = (value: Date) => value.toISOString().slice(0, 10);
+          const retentionVideos = (videosResult.data ?? []).slice(0, 3);
+          audienceRetention.videos = await Promise.all(retentionVideos.map(async (video: any) => {
+            try {
+              const params = new URLSearchParams({
+                ids: "channel==MINE", startDate: date(startDate), endDate: date(endDate),
+                dimensions: "elapsedVideoTimeRatio",
+                metrics: "audienceWatchRatio,relativeRetentionPerformance",
+                filters: "video==" + video.youtube_video_id,
+                sort: "elapsedVideoTimeRatio", maxResults: "200",
+              });
+              const report = await youtubeJson("https://youtubeanalytics.googleapis.com/v2/reports?" + params, refreshed.access_token);
+              return { videoId: video.youtube_video_id, title: video.title, rows: report.rows ?? [], error: null };
+            } catch (error) {
+              return { videoId: video.youtube_video_id, title: video.title, rows: [], error: error instanceof Error ? error.message : "Retention report unavailable." };
+            }
+          }));
+          if (!audienceRetention.videos.length) audienceRetention.error = "No synced videos are available for retention analysis.";
+        } catch (error) {
+          audienceRetention.error = error instanceof Error ? error.message : "Audience-retention reports are unavailable.";
+        }
+      }
       channelContext = {
         channel,
         analyticsLast28Days: analyticsResult.data ?? [],
         recentVideos: videosResult.data ?? [],
+        audienceRetention,
         note: "Only metrics present in this payload are measured. Missing metrics must be described as unavailable; do not invent audience demographics, retention, CTR, traffic sources or causes."
       };
     }
