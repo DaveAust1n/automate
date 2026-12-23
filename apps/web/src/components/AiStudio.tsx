@@ -14,6 +14,22 @@ const suggestions = [
   { icon: FileText, title: "Build a video script", prompt: "Help me write a YouTube video script. First, ask me what topic the video is about." }
 ];
 
+
+const creatorTools = [
+  { id: "ideas", title: "Video ideas", description: "Find follow-up ideas using your channel's measured performance.", mode: "channel" as Mode, icon: Lightbulb, prompt: "Analyse my connected channel's available video and performance data. Suggest 10 specific follow-up YouTube video ideas that fit the channel. Explain the evidence behind each idea, distinguish data from interpretation, and state clearly when the data is insufficient. If no channel data is available, ask me to sync my channel." },
+  { id: "script", title: "Video script", description: "Build a structured script for a video.", mode: "general" as Mode, icon: FileText, prompt: "Help me create a complete YouTube video script. First ask me for the topic, target audience and intended video length, one question at a time. Then create a structured script with a strong opening, clear sections, transitions and a natural closing." },
+  { id: "hook", title: "Opening hooks", description: "Generate stronger openings that earn attention.", mode: "general" as Mode, icon: Sparkles, prompt: "Help me create 10 distinct opening hooks for my YouTube video. Ask for the topic and audience if missing. Make the hooks specific, truthful and natural; explain briefly what makes each one effective." },
+  { id: "title", title: "Title workshop", description: "Generate accurate, compelling title options.", mode: "general" as Mode, icon: WandSparkles, prompt: "Act as my YouTube title editor. Ask for the video topic or draft if missing, then generate 10 distinct, compelling and accurate title options. Explain the angle behind the strongest three and avoid misleading clickbait." },
+  { id: "thumbnail", title: "Thumbnail concepts", description: "Develop visual directions and concise thumbnail text.", mode: "general" as Mode, icon: Youtube, prompt: "Develop three distinct YouTube thumbnail concepts for my video. Ask for the topic and target audience if missing. For each concept, describe the focal subject, composition, visual contrast, emotion or curiosity angle, and 2–4 words of optional thumbnail text. Do not claim to have generated an image." },
+  { id: "shorts", title: "Shorts planner", description: "Turn a script or transcript into short-form concepts.", mode: "general" as Mode, icon: WandSparkles, prompt: "Help me repurpose my long-form YouTube content into YouTube Shorts. Ask me to provide the script or transcript if I have not supplied it. Identify suitable standalone moments, propose concise opening hooks, draft short scripts and suggest captions. Do not claim to have edited or exported video clips." },
+  { id: "seo", title: "YouTube SEO", description: "Prepare descriptions, tags and chapters.", mode: "general" as Mode, icon: FileText, prompt: "Prepare YouTube metadata for my video: a clear search-friendly description, relevant tags, suggested chapters with timestamps only when I provide enough timing information, and a concise pinned-comment idea. Ask for the topic or transcript if missing. Never invent timestamps or claim rankings are guaranteed." },
+  { id: "reply", title: "Comment replies", description: "Draft thoughtful replies in your channel's voice.", mode: "general" as Mode, icon: Bot, prompt: "Help me draft natural, respectful replies to YouTube comments. Ask me to paste the comment(s) and describe my preferred channel voice if they are missing. Provide concise reply options; do not post anything or claim to have replied." },
+  { id: "retention", title: "Retention analysis", description: "Interpret retention data returned for your videos.", mode: "channel" as Mode, icon: Youtube, prompt: "Analyse the audience-retention information available for my connected YouTube channel. Identify measured drop-off or strong-retention points only where the supplied data supports them, explain possible interpretations as hypotheses, and suggest specific improvements. If retention rows are unavailable in the connected-channel context, tell me exactly what data is missing instead of inventing a retention curve." },
+  { id: "stats", title: "Channel stats", description: "Explain performance using synced channel metrics.", mode: "channel" as Mode, icon: Lightbulb, prompt: "Summarise my connected YouTube channel's available statistics for the latest period in the supplied data. Highlight changes, strongest videos and practical implications. Clearly label unavailable metrics and do not invent revenue, demographics, CTR, traffic sources or retention." },
+  { id: "plan", title: "Publishing plan", description: "Create a realistic content calendar.", mode: "general" as Mode, icon: Sparkles, prompt: "Build a practical YouTube publishing plan for me. Ask about my niche, publishing capacity and preferred frequency if missing. Create a realistic calendar with video topics, formats, preparation steps and repurposing opportunities. Do not assume I can publish more often than I say." },
+  { id: "humanize", title: "Humanise writing", description: "Make scripts and descriptions sound natural.", mode: "general" as Mode, icon: WandSparkles, prompt: "Act as my YouTube script editor. Ask me to paste the script, description or voiceover text if it is missing. Rewrite it to sound natural, clear and engaging while preserving the original meaning, facts and personality. Do not add unsupported claims." }
+];
+
 export default function AiStudio({ session }: { session: Session }) {
   const [mode, setMode] = useState<Mode>("general");
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -28,11 +44,13 @@ export default function AiStudio({ session }: { session: Session }) {
     transcriptRef.current?.scrollTo({ top: transcriptRef.current.scrollHeight, behavior: "smooth" });
   }, [turns, loading]);
 
-  async function sendMessage(event?: FormEvent<HTMLFormElement>, preset?: string) {
+  async function sendMessage(event?: FormEvent<HTMLFormElement>, preset?: string, modeOverride?: Mode) {
     event?.preventDefault();
     const message = (preset ?? input).trim();
     if (!message || loading) return;
-    const previous = turns;
+    const requestMode = modeOverride ?? mode;
+    const previous = requestMode === mode ? turns : [];
+    if (requestMode !== mode) setMode(requestMode);
     const next: Turn[] = [...previous, { role: "user", content: message }];
     setTurns(next);
     setInput("");
@@ -48,7 +66,7 @@ export default function AiStudio({ session }: { session: Session }) {
           Authorization: `Bearer ${session.access_token}`,
         },
         body: JSON.stringify({
-          mode,
+          mode: requestMode,
           message,
           history: previous.slice(-10).map(({ role, content }) => ({ role, content })),
         }),
@@ -144,6 +162,21 @@ export default function AiStudio({ session }: { session: Session }) {
           ? "Ask about YouTube strategy, ideas, titles, scripts and content planning. No channel connection needed."
           : "AI uses the analytics and videos currently synced from your connected YouTube channel. Sync your channel first for the most useful analysis."}
       </div>
+      <details className="ai-creator-tools" style={{ margin: "14px 0 18px", border: "1px solid var(--border, #e5e7eb)", borderRadius: 14, background: "var(--surface, #fff)", padding: "12px 14px" }}>
+        <summary style={{ cursor: "pointer", fontWeight: 700, display: "flex", alignItems: "center", gap: 9, listStyle: "none" }}>
+          <WandSparkles size={16}/> Creator tools <span style={{ marginLeft: "auto", opacity: .65, fontSize: 12, fontWeight: 500 }}>12 tools · open</span>
+        </summary>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))", gap: 9, marginTop: 14 }}>
+          {creatorTools.map((tool) => {
+            const Icon = tool.icon;
+            return <button key={tool.id} type="button" disabled={loading} onClick={() => void sendMessage(undefined, tool.prompt, tool.mode)} style={{ textAlign: "left", display: "flex", flexDirection: "column", gap: 6, padding: "12px", border: "1px solid var(--border, #e5e7eb)", borderRadius: 11, background: "var(--surface-2, #f8fafc)", color: "inherit", cursor: loading ? "not-allowed" : "pointer" }}>
+              <span style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 700 }}><Icon size={16}/>{tool.title}</span>
+              <span style={{ fontSize: 12, lineHeight: 1.45, opacity: .72 }}>{tool.description}</span>
+              {tool.mode === "channel" && <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: ".04em", opacity: .65 }}>USES CONNECTED CHANNEL</span>}
+            </button>;
+          })}
+        </div>
+      </details>
       <div className="ai-chat-panel">
         {turns.length === 0 ? (
           <div className="ai-empty">
