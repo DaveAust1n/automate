@@ -148,3 +148,103 @@ export async function askWithFallback(messages: AiMessage[]): Promise<ProviderRe
 
   throw new Error(`All configured AI providers are unavailable. ${errors.join(" | ")}`);
 }
+
+
+export type MetroAiReplyTool = (args: { channelId: string; parentId: string; text: string }) => Promise<unknown>;
+
+/**
+ * Tool-enabled chat path for explicit YouTube comment-reply requests.
+ * Uses native OpenAI-compatible function calling and executes only the
+ * narrowly-scoped reply action supplied by the authenticated API route.
+ */
+export async function askWithReplyTool(
+  messages: AiMessage[],
+  executeReply: MetroAiReplyTool,
+): Promise<ProviderResult> {
+  const providers = configuredProviders().filter((provider) => provider.name === "groq" || provider.name === "openai");
+  const tool = {
+    type: "function",
+    function: {
+      name: "reply_to_youtube_comment",
+      description: "Post a reply to a comment on the authenticated user's connected YouTube channel. Use only when the user explicitly asks you to send, post, or reply to comments, not when they ask for drafts or suggestions. Never invent comment IDs or channel IDs; use IDs from supplied connected-channel context.",
+      parameters: {
+        type: "object",
+        properties: {
+          channelId: { type: "string", description: "The connected channel row ID supplied in channel context." },
+          parentId: { type: "string", description: "The exact top-level YouTube comment ID from the supplied comment data." },
+          text: { type: "string", description: "The reply text to publish." },
+        },
+        required: ["channelId", "parentId", "text"],
+        additionalProperties: false,
+      },
+    },
+  };
+  const errors: string[] = [];
+  for (const provider of providers) {
+    if ((cooldownUntil.get(provider.name) ?? 0) > Date.now()) continue;
+    try {
+      const endpoint = provider.name === "groq"
+        ? "https://api.groq.com/openai/v1/chat/completions"
+        : "https://api.openai.com/v1/chat/completions";
+      const call = async (body: Record<string, unknown>) => {
+        let response = await fetch(endpoint, {
+          method: "POST",
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+          headers: { Authorization: `Bearer ${provider.key}`, "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (!response.ok && provider.name === "groq" && response.status === 404 && provider.model !== GROQ_SAFE_MODEL) {
+          response = await fetch(endpoint, {
+            method: "POST",
+            signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+            headers: { Authorization: `Bearer ${provider.key}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ ...body, model: GROQ_SAFE_MODEL }),
+          });
+        }
+        if (!response.ok) throw Object.assign(new Error(await responseError(response)), { status: response.status });
+        return await response.json() as {
+          choices?: Array<{ message?: { content?: string | null; tool_calls?: Array<{ id: string; function: { name: string; arguments: string } }> } }>;
+        };
+      };
+      const first = await call({ model: provider.model, messages, tools: [tool], tool_choice: "auto", temperature: 0.2 });
+      const assistant = first.choices?.[0]?.message;
+      const calls = assistant?.tool_calls ?? [];
+      if (!calls.length) {
+        const answer = assistant?.content?.trim();
+        if (!answer) throw new Error("AI returned an empty response.");
+        cooldownUntil.delete(provider.name);
+        return { answer, provider: provider.name, model: provider.model };
+      }
+      const toolMessages: Array<Record<string, unknown>> = [
+        ...messages.map((message) => ({ role: message.role, content: message.content })),
+        { role: "assistant", content: assistant?.content ?? null, tool_calls: calls.map((item) => ({ id: item.id, type: "function", function: item.function })) },
+      ];
+      for (const toolCall of calls) {
+        if (toolCall.function.name !== "reply_to_youtube_comment") continue;
+        let args: { channelId?: string; parentId?: string; text?: string };
+        try { args = JSON.parse(toolCall.function.arguments); }
+        catch { throw new Error("AI returned invalid reply-tool arguments."); }
+        if (!args.channelId || !args.parentId || !args.text?.trim() || args.text.length > 10000) {
+          throw new Error("AI supplied incomplete or invalid comment-reply details.");
+        }
+        const result = await executeReply({ channelId: args.channelId, parentId: args.parentId, text: args.text.trim() });
+        toolMessages.push({ role: "tool", tool_call_id: toolCall.id, content: JSON.stringify({ success: true, result }) });
+      }
+      const final = await call({ model: provider.model, messages: toolMessages, temperature: 0.4 });
+      const answer = final.choices?.[0]?.message?.content?.trim();
+      if (!answer) throw new Error("AI did not return a final response after the YouTube action.");
+      cooldownUntil.delete(provider.name);
+      return { answer, provider: provider.name, model: provider.model };
+    } catch (error) {
+      const status = typeof error === "object" && error !== null && "status" in error
+        ? Number((error as { status: unknown }).status) : undefined;
+      const message = error instanceof Error ? error.message : "Unknown tool execution error";
+      errors.push(`${provider.name}: ${message}`);
+      if (!shouldFailOver(status)) throw new Error(message);
+      cooldownUntil.set(provider.name, Date.now() + cooldownMs(status));
+    }
+  }
+  throw new Error(errors.length
+    ? `YouTube reply tool is unavailable through the configured tool-capable AI providers. ${errors.join(" | ")}`
+    : "No tool-capable AI provider is currently configured. Configure Groq or OpenAI to enable direct comment replies.");
+}
