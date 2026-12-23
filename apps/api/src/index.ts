@@ -801,7 +801,7 @@ app.post<{ Body: AiChatBody }>("/ai/chat", async (request, reply) => {
       }
       let recentComments: unknown[] = [];
       let commentsError: string | null = null;
-      if (/\\b(comment|reply|replies|respond to viewers)\\b/i.test(message)) {
+      if (/\b(comment|reply|replies|respond to viewers)\b/i.test(message)) {
         try {
           const accessToken = await userYouTubeAccessToken(channel.id, user.id);
           const params = new URLSearchParams({
