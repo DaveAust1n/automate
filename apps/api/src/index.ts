@@ -905,8 +905,8 @@ app.post<{ Body: AiChatBody }>("/ai/chat", async (request, reply) => {
       { role: "user" as const, content: message },
     ];
     const explicitlyRequestsPosting = mode === "channel" &&
-      /\\b(post|send|publish|actually reply|reply to|respond to|answer)\\b/i.test(message) &&
-      !/\\b(draft|suggest|prepare|write me|show me)\\b/i.test(message);
+      /\b(post|send|publish|actually reply|reply to|respond to|answer)\b/i.test(message) &&
+      !/\b(draft|suggest|prepare|write me|show me)\b/i.test(message);
     const aiResult = explicitlyRequestsPosting && channelId
       ? await askWithReplyTool(chatMessages, async (args) => {
           if (args.channelId !== channelId) throw new Error("The reply tool can only act on the currently selected connected channel.");
