@@ -3,7 +3,7 @@ import cors from "@fastify/cors";
 import { createClient } from "@supabase/supabase-js";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { decryptToken, encryptToken } from "./lib/google-oauth.js";
-import { askWithFallback } from "./lib/ai-router.js";
+import { askWithFallback, askWithReplyTool } from "./lib/ai-router.js";
 import { researchPublicYouTubeVideos, type YouTubeResearchVideo } from "./lib/youtube-research.js";
 import { buildAgentSkillInstructions } from "./lib/agent-skills.js";
 
@@ -389,6 +389,18 @@ async function youtubeJson(url: string, accessToken: string) {
   }
   return payload;
 }
+async function postYouTubeCommentReply(channelId: string, userId: string, parentId: string, text: string) {
+  const accessToken = await userYouTubeAccessToken(channelId, userId);
+  const response = await fetch("https://www.googleapis.com/youtube/v3/comments?part=snippet", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ snippet: { parentId, textOriginal: text } }),
+  });
+  const payload = await response.json() as Record<string, any>;
+  if (!response.ok) throw new Error(payload.error?.message ?? `YouTube rejected the reply (HTTP ${response.status}).`);
+  return { success: true, commentId: payload.id, parentId, text: payload.snippet?.textDisplay ?? text };
+}
+
 async function userYouTubeAccessToken(channelId: string, userId: string) {
   const { data: channel, error: channelError } = await adminSupabase!.from("youtube_channels")
     .select("id").eq("id", channelId).eq("user_id", userId).maybeSingle();
@@ -462,15 +474,8 @@ app.post<{ Body: CommentReplyBody }>("/youtube/comments/reply", async (request, 
     if (!channelId || !parentId || !text?.trim() || text.length > 10000) {
       return reply.code(400).send({ error: "Channel, parent comment and a reply under 10,000 characters are required." });
     }
-    const accessToken = await userYouTubeAccessToken(channelId, user.id);
-    const response = await fetch("https://www.googleapis.com/youtube/v3/comments?part=snippet", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ snippet: { parentId, textOriginal: text.trim() } }),
-    });
-    const payload = await response.json() as Record<string, any>;
-    if (!response.ok) throw new Error(payload.error?.message ?? `YouTube rejected the reply (HTTP ${response.status}).`);
-    return reply.send({ success: true, commentId: payload.id, parentId, text: payload.snippet?.textDisplay ?? text.trim() });
+    const result = await postYouTubeCommentReply(channelId, user.id, parentId, text.trim());
+    return reply.send(result);
   } catch (error) {
     request.log.error({ err: error }, "YouTube comment reply failed");
     return reply.code(502).send({ error: error instanceof Error ? error.message : "Could not post the YouTube reply." });
@@ -894,11 +899,25 @@ app.post<{ Body: AiChatBody }>("/ai/chat", async (request, reply) => {
       : "";
     const systemPrompt = conversationalStyle + "\\n\\n" + modeInstructions + researchInstructions + buildAgentSkillInstructions(message);
 
-    const aiResult = await askWithFallback([
-      { role: "system", content: systemPrompt },
+    const chatMessages = [
+      { role: "system" as const, content: systemPrompt },
       ...history,
-      { role: "user", content: message },
-    ]);
+      { role: "user" as const, content: message },
+    ];
+    const explicitlyRequestsPosting = mode === "channel" &&
+      /\\b(post|send|publish|actually reply|reply to|respond to|answer)\\b/i.test(message) &&
+      !/\\b(draft|suggest|prepare|write me|show me)\\b/i.test(message);
+    const aiResult = explicitlyRequestsPosting && channelId
+      ? await askWithReplyTool(chatMessages, async (args) => {
+          if (args.channelId !== channelId) throw new Error("The reply tool can only act on the currently selected connected channel.");
+          const allowedCommentIds = new Set(
+            ((channelContext?.recentComments as Array<{ commentId?: string }> | undefined) ?? [])
+              .map((comment) => comment.commentId).filter((id): id is string => Boolean(id))
+          );
+          if (!allowedCommentIds.has(args.parentId)) throw new Error("The reply tool can only reply to a comment retrieved for this channel in the current request.");
+          return await postYouTubeCommentReply(channelId, user.id, args.parentId, args.text);
+        })
+      : await askWithFallback(chatMessages);
     const { answer } = aiResult;
 
     const { error: saveError } = await adminSupabase.from("ai_analyses").insert({
