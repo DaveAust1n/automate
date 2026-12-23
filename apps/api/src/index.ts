@@ -684,10 +684,12 @@ app.post<{ Body: AiChatBody }>("/ai/chat", async (request, reply) => {
     const isResearchFollowUp = Boolean(previousResearchRequest && /\b(make|focus|filter|limit|orient|oriented|specific|only|instead|nigerian|nigeria|local|regional|shorts?|long.form|recent|newer|older|more|less|those|these|same|show|food|gaming|beauty|fitness|examples?)\b/i.test(message));
     const wantsYouTubeResearch = mode === "general" && !explicitNoResearch && (currentMessageRequestsResearch || isResearchFollowUp);
     const researchPrompt = isResearchFollowUp && previousResearchRequest ? previousResearchRequest.content + "\nFollow-up refinement: " + message : message;
-    const requestedVideoCountMatch = message.match(/\\b(?:show|find|give|send|provide|list|recommend)\\s+(\\d{1,2})\\s+(?:youtube\\s+)?videos?\\b/i);
+    const requestedVideoCountMatch =
+      message.match(/\b(?:show|find|give|send|provide|list|recommend)(?:\s+(?:me|us))?\s+(\d{1,2})\s+(?:youtube\s+)?(?:videos?|examples?|references?)\b/i) ??
+      message.match(/\b(?:i want|i need|can i get|could you give me)\s+(\d{1,2})\s+(?:youtube\s+)?(?:videos?|examples?|references?)\b/i);
     const requestedVideoCount = requestedVideoCountMatch
       ? Math.max(1, Math.min(50, Number(requestedVideoCountMatch[1])))
-      : /\\b(?:more videos|more examples|as many as possible|all the videos|all examples)\\b/i.test(message)
+      : /\b(?:more videos|more examples|as many as possible|all the videos|all examples)\b/i.test(message)
         ? 50
         : 1;
     let researchVideos: YouTubeResearchVideo[] = [];
