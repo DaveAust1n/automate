@@ -46,7 +46,7 @@ create policy "Users delete their own clip sources" on storage.objects for delet
 drop policy if exists "Users read their own clip exports" on storage.objects;
 create policy "Users read their own clip exports" on storage.objects for select to authenticated using (bucket_id = 'clip-exports' and (storage.foldername(name))[1] = auth.uid()::text);
 create or replace function public.claim_due_clip_jobs(p_worker_id text, p_limit integer default 1)
-returns setof public.clip_jobs language plpgsql security invoker set search_path = public as $
+returns setof public.clip_jobs language plpgsql security invoker set search_path = public as $clip$
 begin
   return query
   with picked as (
@@ -57,6 +57,6 @@ begin
     attempt_count = j.attempt_count + 1, started_at = now(), updated_at = now(), error_message = null
   from picked where j.id = picked.id returning j.*;
 end;
-$$;
+$clip$;
 revoke all on function public.claim_due_clip_jobs(text, integer) from public, anon, authenticated;
 grant execute on function public.claim_due_clip_jobs(text, integer) to service_role;
