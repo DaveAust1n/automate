@@ -618,6 +618,132 @@ app.post<{ Body: ChannelAnalysisBody }>("/youtube/analysis", async (request, rep
   }
 });
 
+
+type CreateClipJobBody = {
+  sourceType?: "upload" | "youtube";
+  sourceTitle?: string;
+  sourceStoragePath?: string;
+  sourceFilename?: string;
+  sourceMimeType?: string;
+  sourceSizeBytes?: number;
+  sourceYoutubeVideoId?: string | null;
+};
+app.post<{ Body: CreateClipJobBody }>("/clips/jobs", async (request, reply) => {
+  try {
+    if (!adminSupabase || !publicSupabase) return reply.code(503).send({ error: "Clip Studio is not configured." });
+    const user = await authenticatedUser(request.headers.authorization);
+    if (!user) return reply.code(401).send({ error: "Sign in before creating a clipping project." });
+    const body = request.body ?? {};
+    const sourceType = body.sourceType === "youtube" ? "youtube" : body.sourceType === "upload" ? "upload" : null;
+    const path = body.sourceStoragePath?.trim() ?? "";
+    const filename = body.sourceFilename?.trim() ?? "";
+    const mime = body.sourceMimeType?.trim() ?? "";
+    const size = Number(body.sourceSizeBytes);
+    if (!sourceType || !path.startsWith(user.id + "/") || !filename || !mime.startsWith("video/") ||
+        !Number.isSafeInteger(size) || size < 1 || size > 2 * 1024 * 1024 * 1024) {
+      return reply.code(400).send({ error: "Choose a valid video file up to 2 GB." });
+    }
+    let channelId: string | null = null;
+    let sourceTitle = body.sourceTitle?.trim() || filename;
+    if (sourceType === "youtube") {
+      const videoId = body.sourceYoutubeVideoId?.trim();
+      if (!videoId) return reply.code(400).send({ error: "Choose a video from your connected channel." });
+      const { data: channel, error: channelError } = await adminSupabase.from("youtube_channels")
+        .select("id").eq("user_id", user.id).order("connected_at", { ascending: false }).limit(1).maybeSingle();
+      if (channelError) throw channelError;
+      if (!channel) return reply.code(409).send({ error: "Connect and sync your YouTube channel first." });
+      const { data: video, error: videoError } = await adminSupabase.from("youtube_videos")
+        .select("title").eq("channel_id", channel.id).eq("youtube_video_id", videoId).maybeSingle();
+      if (videoError) throw videoError;
+      if (!video) return reply.code(404).send({ error: "That video is not in your connected channel library." });
+      channelId = channel.id;
+      sourceTitle = video.title ?? sourceTitle;
+    }
+    const { data: job, error } = await adminSupabase.from("clip_jobs").insert({
+      user_id: user.id, channel_id: channelId, source_type: sourceType,
+      source_youtube_video_id: body.sourceYoutubeVideoId ?? null,
+      source_title: sourceTitle.slice(0, 180), source_storage_path: path,
+      source_filename: filename.slice(0, 255), source_mime_type: mime.slice(0, 100),
+      source_size_bytes: size, status: "queued",
+    }).select("id,user_id,source_type,source_title,status,clips,summary,created_at").single();
+    if (error) throw error;
+    return reply.code(202).send({ job });
+  } catch (error) {
+    request.log.error({ err: error }, "Could not create Clip Studio job");
+    return reply.code(500).send({ error: error instanceof Error ? error.message : "Could not create the clipping project." });
+  }
+});
+
+app.get("/clips/jobs", async (request, reply) => {
+  try {
+    if (!adminSupabase) return reply.code(503).send({ error: "Clip Studio is not configured." });
+    const user = await authenticatedUser(request.headers.authorization);
+    if (!user) return reply.code(401).send({ error: "Sign in to view your clipping projects." });
+    const { data, error } = await adminSupabase.from("clip_jobs").select("*")
+      .eq("user_id", user.id).order("created_at", { ascending: false }).limit(20);
+    if (error) throw error;
+    const jobs = await Promise.all((data ?? []).map(async (job: any) => {
+      const clips = await Promise.all((Array.isArray(job.clips) ? job.clips : []).map(async (clip: any) => {
+        if (!clip.storagePath) return clip;
+        const { data: signed } = await adminSupabase!.storage.from("clip-exports").createSignedUrl(clip.storagePath, 900);
+        return { ...clip, downloadUrl: signed?.signedUrl ?? null };
+      }));
+      return { ...job, clips };
+    }));
+    return reply.send({ jobs });
+  } catch (error) {
+    request.log.error({ err: error }, "Could not list Clip Studio jobs");
+    return reply.code(500).send({ error: "Could not load clipping projects." });
+  }
+});
+
+app.post<{ Body: { transcript?: string; durationSeconds?: number; sourceTitle?: string } }>(
+  "/internal/clips/analyse",
+  async (request, reply) => {
+    try {
+      if (!isWorkerRequestAuthorized(request.headers.authorization)) {
+        return reply.code(401).send({ error: "Worker authentication failed." });
+      }
+      const transcript = request.body?.transcript?.trim();
+      const duration = Number(request.body?.durationSeconds);
+      if (!transcript || transcript.length > 250000 || !Number.isFinite(duration) || duration <= 0) {
+        return reply.code(400).send({ error: "A valid transcript and video duration are required." });
+      }
+      const result = await askWithFallback([
+        { role: "system", content: [
+          "You are MetroSchedule AI's professional short-form video editor.",
+          "Analyse the supplied timestamped transcript and select up to 8 genuinely strong, self-contained short-form moments.",
+          "Do not choose a moment only because it is loud, emotional, controversial or contains a keyword. Prefer clear context, useful insight, a complete story beat, a compelling question, humour or a meaningful payoff.",
+          "Each clip must be 15 to 90 seconds where possible, must not exceed 180 seconds, and must fit entirely inside the source duration.",
+          "Avoid overlapping clips. Start and end at natural speech boundaries. Never fabricate dialogue or timestamps.",
+          "Return ONLY valid JSON with shape: {summary:string,clips:[{start:number,end:number,title:string,hook:string,reason:string,score:number,caption:string}]}",
+          "score is an editorial suitability estimate from 1 to 100, not a prediction of views. Keep title concise, hook faithful to the transcript, reason specific, caption readable.",
+        ].join(" ") },
+        { role: "user", content: "Source: " + String(request.body?.sourceTitle ?? "Video") + "\nDuration seconds: " + duration + "\nTranscript (timestamps are source-relative):\n" + transcript },
+      ]);
+      const cleaned = result.answer.replace(/^\x60{3}(?:json)?\s*/i, "").replace(/\s*\x60{3}$/, "").trim();
+      const parsed = JSON.parse(cleaned) as { summary?: string; clips?: Array<Record<string, unknown>> };
+      const clips = (Array.isArray(parsed.clips) ? parsed.clips : []).flatMap((clip) => {
+        const start = Number(clip.start), end = Number(clip.end), score = Math.round(Number(clip.score));
+        if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start ||
+            end > duration || end - start < 10 || end - start > 180 || !Number.isFinite(score)) return [];
+        return [{
+          start: Math.round(start * 10) / 10, end: Math.round(end * 10) / 10,
+          title: String(clip.title ?? "Untitled clip").slice(0, 100),
+          hook: String(clip.hook ?? "").slice(0, 240),
+          reason: String(clip.reason ?? "").slice(0, 500),
+          score: Math.max(1, Math.min(100, score)),
+          caption: String(clip.caption ?? "").slice(0, 240),
+        }];
+      }).sort((a, b) => b.score - a.score).slice(0, 8);
+      return reply.send({ summary: String(parsed.summary ?? "").slice(0, 1200), clips });
+    } catch (error) {
+      request.log.error({ err: error }, "Clip Studio AI analysis failed");
+      return reply.code(502).send({ error: error instanceof Error ? error.message : "Could not analyse this transcript." });
+    }
+  },
+);
+
 type AiChatBody = {
   message?: string;
   mode?: "general" | "channel";
