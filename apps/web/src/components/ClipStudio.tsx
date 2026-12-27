@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { Clapperboard, Clock3, Download, FileVideo, Film, LoaderCircle, Scissors, Sparkles, Upload, Youtube } from "lucide-react";
+import { Clapperboard, Clock3, Download, Eye, FileVideo, Film, LoaderCircle, Scissors, Sparkles, Upload, Youtube } from "lucide-react";
 import { Upload as TusUpload } from "tus-js-client";
 import "../clip-studio.css";
 
 type ChannelVideo = { youtube_video_id?: string; title?: string; duration_seconds?: number | null; thumbnail_url?: string | null };
 type Clip = { start: number; end: number; title: string; hook: string; reason: string; score: number; caption: string; storagePath?: string; downloadUrl?: string; feedback?: "keep" | "reject" };
-type ClipJob = { id: string; status: "queued" | "processing" | "completed" | "failed"; source_title: string; source_type: "upload" | "youtube"; transcript?: string | null; video_duration_seconds?: number | null; clips: Clip[]; summary?: string | null; error_message?: string | null; created_at: string };
+type ClipJob = { analysis_metadata?: { visual_status?: string; visual_frames_analysed?: number }; id: string; status: "queued" | "processing" | "completed" | "failed"; source_title: string; source_type: "upload" | "youtube"; transcript?: string | null; video_duration_seconds?: number | null; clips: Clip[]; summary?: string | null; error_message?: string | null; created_at: string };
 
 const apiBase = () => (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "");
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -138,7 +138,7 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
         <div className="clip-signal"><span><Sparkles size={16}/></span><div><b>Strong opening hooks</b><small>Moments that make sense quickly and create curiosity.</small></div></div>
         <div className="clip-signal"><span><Film size={16}/></span><div><b>Complete ideas</b><small>Self-contained stories, explanations, reactions and insights.</small></div></div>
         <div className="clip-signal"><span><Clock3 size={16}/></span><div><b>Clean boundaries</b><small>Natural starts and endings without cutting off context.</small></div></div>
-        <div className="clip-signal"><span><Clapperboard size={16}/></span><div><b>Short-form suitability</b><small>Clear value in a vertical 15–90 second edit.</small></div></div>
+        <div className="clip-signal"><span><Eye size={16}/></span><div><b>Visual understanding</b><small>Samples video frames to recognise demonstrations, scene changes and visible reactions when vision analysis is configured.</small></div></div>\n        <div className="clip-signal"><span><Clapperboard size={16}/></span><div><b>Short-form suitability</b><small>Clear value in a vertical 15–90 second edit.</small></div></div>
         <p className="clip-disclaimer">Clip scores are AI estimates of editorial strength, not predictions of views or virality.</p>
       </section>
     </div>
@@ -147,7 +147,7 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
       <div className="clip-results-head"><div><span className="clip-kicker">CURRENT PROJECT</span><h3>{job.source_title}</h3><p>{statusLabel}{job.video_duration_seconds?" · "+Math.round(job.video_duration_seconds/60)+" min source":""}</p></div><span className={"clip-status "+job.status}>{job.status}</span></div>
       {job.status==="queued"||job.status==="processing"?<div className="clip-progress"><LoaderCircle size={19}/><span>{job.status==="queued"?"Your video is queued for processing.":"Transcribing, evaluating highlights and rendering your clips. This can take a few minutes."}</span></div>:null}
       {job.error_message&&<div className="clip-error">{job.error_message}</div>}
-      {job.summary&&<p className="clip-summary">{job.summary}</p>}
+      {job.summary&&<p className="clip-summary">{job.summary}</p>}\n      {job.analysis_metadata&&<p className="clip-disclaimer">{job.analysis_metadata.visual_status==="complete"?"Visual analysis reviewed "+(job.analysis_metadata.visual_frames_analysed??0)+" sampled frames.": "Visual analysis was unavailable for this run; clip selection used transcript analysis."}</p>}
       {!!job.clips?.length&&<div className="clip-card-grid">{job.clips.map((clip,index)=><article className="clip-card" key={job.id+"-"+index}>
         <div className="clip-card-top"><span>CLIP {String(index+1).padStart(2,"0")}</span><b>{clip.score}/100</b></div>
         <h4>{clip.title}</h4><p className="clip-hook">“{clip.hook}”</p>
