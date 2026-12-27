@@ -22,6 +22,7 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
   const [history,setHistory]=useState<ClipJob[]>([]);
   const [busy,setBusy]=useState(false);
   const [uploadProgress,setUploadProgress]=useState(0);
+  const [pendingUpload,setPendingUpload]=useState<{fingerprint:string;path:string}|null>(null);
   const [feedbackBusy,setFeedbackBusy]=useState<number|null>(null);
   const [notice,setNotice]=useState("");
   const [error,setError]=useState("");
@@ -54,7 +55,9 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
     try{
       setNotice("Uploading your source video securely…");setUploadProgress(0);
       const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
-      const path=session.user.id+"/"+crypto.randomUUID()+"-"+safeName;
+      const fingerprint=file.name+"|"+file.size+"|"+file.lastModified;
+      const path=pendingUpload?.fingerprint===fingerprint?pendingUpload.path:session.user.id+"/"+crypto.randomUUID()+"-"+safeName;
+      setPendingUpload({fingerprint,path});
       const projectRef=new URL(supabaseUrl).hostname.split(".")[0];
       await new Promise<void>((resolve,reject)=>{
         const upload=new TusUpload(file,{
@@ -71,6 +74,10 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
           if(previous.length)upload.resumeFromPreviousUpload(previous[0]!);
           upload.start();
         }).catch(reject);
+        void upload.findPreviousUploads().then(previous=>{
+          if(previous.length)upload.resumeFromPreviousUpload(previous[0]!);
+          upload.start();
+        }).catch(reject);
       });
       const api=apiBase();if(!api)throw new Error("The clipping API URL is not configured.");
       const response=await fetch(api+"/clips/jobs",{
@@ -80,7 +87,7 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
       });
       const body=await response.json().catch(()=>({}));
       if(!response.ok||!body.job)throw new Error(body.error??"Could not create the clipping job.");
-      setJob(body.job);setNotice("Video received. MetroSchedule is transcribing it and finding clip-worthy moments.");setUploadProgress(100);
+      setJob(body.job);setNotice("Video received. MetroSchedule is transcribing it and finding clip-worthy moments.");setUploadProgress(100);setPendingUpload(null);
       setFile(null);setTitle("");
     }catch(e){setError(e instanceof Error?e.message:"Could not start clipping.");}
     finally{setBusy(false);}
