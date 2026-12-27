@@ -10,7 +10,8 @@
     "start": "node dist/index.js"
   },
   "dependencies": {
-    "@supabase/supabase-js": "2.120.0"
+    "@supabase/supabase-js": "2.120.0",
+    "ffmpeg-static": "5.2.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.5",
