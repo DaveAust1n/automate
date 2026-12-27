@@ -129,7 +129,7 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
             <input type="file" accept="video/*" onChange={e=>setFile(e.target.files?.[0]??null)}/>
           </label>
           <div className="clip-processing-note"><Sparkles size={15}/><span>AI transcribes the audio, scores moments for standalone value and renders selected clips in vertical format. Large uploads can resume after network interruptions.</span></div>
-          {busy&&<div className="clip-upload-progress"><span>Secure upload</span><b>{uploadProgress}%</b><i><span style={{width:uploadProgress+"%"}}/></i></div>
+          {busy&&<div className="clip-upload-progress"><span>Secure upload</span><b>{uploadProgress}%</b><i><span style={{width:uploadProgress+"%"}}/></i></div>}
           <button className="ms-primary clip-start" type="submit" disabled={busy||!file||(sourceType==="youtube"&&!selected)}><Scissors size={16}/>{busy?"Uploading…":"Find my best clips"}</button>
         </form>
       </section>
