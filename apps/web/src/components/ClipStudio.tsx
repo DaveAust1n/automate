@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { Clapperboard, Clock3, Download, FileVideo, Film, LoaderCircle, Scissors, Sparkles, Upload, Youtube } from "lucide-react";
-import { Upload } from "tus-js-client";
-import "../clip-studio.css";
+import { Upload as TusUpload } from "tus-js-client";
 import "../clip-studio.css";
 
 type ChannelVideo = { youtube_video_id: string; title: string; duration_seconds?: number | null; thumbnail_url?: string | null };
@@ -57,7 +56,7 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
       const path=session.user.id+"/"+crypto.randomUUID()+"-"+safeName;
       const projectRef=new URL(supabaseUrl).hostname.split(".")[0];
       await new Promise<void>((resolve,reject)=>{
-        const upload=new Upload(file,{
+        const upload=new TusUpload(file,{
           endpoint:"https://"+projectRef+".storage.supabase.co/storage/v1/upload/resumable",
           retryDelays:[0,3000,5000,10000,20000],
           headers:{authorization:"Bearer "+session.access_token,apikey:publishableKey},
