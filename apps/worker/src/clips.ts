@@ -79,7 +79,7 @@ async function transcribe(audioPath: string, offset: number): Promise<Transcript
   const body = await response.json().catch(() => ({})) as any;
   if (!response.ok) throw new Error(body.error?.message ?? "Speech transcription failed (HTTP "+response.status+").");
   const segments = Array.isArray(body.segments) ? body.segments : [];
-  if (segments.length) return segments.map((s:any)=>({start:offset+Number(s.start??0),end:offset+Number(s.end??s.start??0),text:String(s.text??"").trim()})).filter(s=>s.text);
+  if (segments.length) return segments.map((s:any)=>({start:offset+Number(s.start??0),end:offset+Number(s.end??s.start??0),text:String(s.text??"").trim()})).filter((segment: { start: number; end: number; text: string }) => segment.text);
   if (body.text) return [{start:offset,end:offset+audioChunkSeconds,text:String(body.text)}];
   return [];
 }
