@@ -5,7 +5,7 @@ import { Upload as TusUpload } from "tus-js-client";
 import "../clip-studio.css";
 
 type ChannelVideo = { youtube_video_id: string; title: string; duration_seconds?: number | null; thumbnail_url?: string | null };
-type Clip = { start: number; end: number; title: string; hook: string; reason: string; score: number; caption: string; storagePath?: string; downloadUrl?: string };
+type Clip = { start: number; end: number; title: string; hook: string; reason: string; score: number; caption: string; storagePath?: string; downloadUrl?: string; feedback?: "keep" | "reject" };
 type ClipJob = { id: string; status: "queued" | "processing" | "completed" | "failed"; source_title: string; source_type: "upload" | "youtube"; transcript?: string | null; video_duration_seconds?: number | null; clips: Clip[]; summary?: string | null; error_message?: string | null; created_at: string };
 
 const apiBase = () => (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "");
@@ -22,6 +22,7 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
   const [history,setHistory]=useState<ClipJob[]>([]);
   const [busy,setBusy]=useState(false);
   const [uploadProgress,setUploadProgress]=useState(0);
+  const [feedbackBusy,setFeedbackBusy]=useState<number|null>(null);
   const [notice,setNotice]=useState("");
   const [error,setError]=useState("");
   const selected=useMemo(()=>videos.find(v=>v.youtube_video_id===selectedVideo),[videos,selectedVideo]);
@@ -84,6 +85,22 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
     }catch(e){setError(e instanceof Error?e.message:"Could not start clipping.");}
     finally{setBusy(false);}
   }
+  async function submitFeedback(index:number,decision:"keep"|"reject") {
+    if(!job)return;
+    const api=apiBase();if(!api){setError("The clipping API URL is not configured.");return;}
+    setFeedbackBusy(index);setError("");
+    try{
+      const response=await fetch(api+"/clips/jobs/"+job.id+"/feedback",{
+        method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},
+        body:JSON.stringify({clipIndex:index,decision})
+      });
+      const body=await response.json().catch(()=>({}));
+      if(!response.ok||!body.job)throw new Error(body.error??"Could not save your feedback.");
+      setJob(body.job);setNotice(decision==="keep"?"Feedback saved. MetroSchedule will use this preference in future clip selections.":"Feedback saved. MetroSchedule will use this preference in future clip selections.");
+      void refreshJobs();
+    }catch(e){setError(e instanceof Error?e.message:"Could not save feedback.");}
+    finally{setFeedbackBusy(null);}
+  }
   async function openJob(item:ClipJob){setJob(item);setError("");}
   const statusLabel=job?.status==="queued"?"Waiting in queue":job?.status==="processing"?"Analysing and rendering":job?.status==="completed"?"Clips ready":job?.status==="failed"?"Processing failed":"";
 
@@ -133,6 +150,7 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
         <h4>{clip.title}</h4><p className="clip-hook">“{clip.hook}”</p>
         <div className="clip-time"><Clock3 size={13}/>{timecode(clip.start)} – {timecode(clip.end)} · {Math.round(clip.end-clip.start)} sec</div>
         <p className="clip-reason">{clip.reason}</p><div className="clip-caption">{clip.caption}</div>
+        <div className="clip-feedback-actions"><button type="button" className={clip.feedback==="keep"?"selected":""} disabled={feedbackBusy===index} onClick={()=>void submitFeedback(index,"keep")}>Good suggestion</button><button type="button" className={clip.feedback==="reject"?"selected":""} disabled={feedbackBusy===index} onClick={()=>void submitFeedback(index,"reject")}>Not a fit</button></div>
         {clip.downloadUrl&&<a className="clip-download" href={clip.downloadUrl} target="_blank" rel="noreferrer"><Download size={14}/> Download MP4</a>}
       </article>)}</div>}
     </section>}
