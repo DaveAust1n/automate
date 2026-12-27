@@ -1,3 +1,4 @@
+import "./clips.js";
 import { createClient } from "@supabase/supabase-js";
 import { randomBytes } from "node:crypto";
 
