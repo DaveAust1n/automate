@@ -1,13 +1,15 @@
 import { createClient } from "@supabase/supabase-js";
 import { randomBytes } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { spawn } from "node:child_process";
-import ffmpegPath from "ffmpeg-static";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const ffmpegPath = require("ffmpeg-static") as string | null;
 
 const service = "metroschedule-clip-worker";
 const supabaseUrl = process.env.SUPABASE_URL;
@@ -128,7 +130,7 @@ async function processJob(job: Job) {
   try {
     const source=path.join(workDir,"source-video");
     await downloadSource(job,source);
-    const probe=await runFfmpeg(["-i",source,"-f","null","-"]);
+    const probe=await runFfmpeg(["-i",source,"-t","0.1","-f","null","-"]);
     const duration=parseDuration(probe.stderr);
     if(!duration||duration<15)throw new Error("Could not read the video duration or the video is too short.");
     const segments=await transcribeVideo(source,workDir);
