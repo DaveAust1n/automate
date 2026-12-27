@@ -74,10 +74,6 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
           if(previous.length)upload.resumeFromPreviousUpload(previous[0]!);
           upload.start();
         }).catch(reject);
-        void upload.findPreviousUploads().then(previous=>{
-          if(previous.length)upload.resumeFromPreviousUpload(previous[0]!);
-          upload.start();
-        }).catch(reject);
       });
       const api=apiBase();if(!api)throw new Error("The clipping API URL is not configured.");
       const response=await fetch(api+"/clips/jobs",{
