@@ -14,14 +14,14 @@ const ffmpegPath = require("ffmpeg-static") as string | null;
 const service = "metroschedule-clip-worker";
 const supabaseUrl = process.env.SUPABASE_URL;
 const serviceKey = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
-const apiPublicUrl = (process.env.API_PUBLIC_URL ?? "").replace(/\/$/, "");
+const apiPublicUrl = (process.env.API_PUBLIC_URL ?? "https://metroschedule-api-metro-devops-s-projects.vercel.app").replace(/\/$/, "");
 const groqKey = process.env.GROQ_API_KEY;
 const transcriptionModel = process.env.GROQ_TRANSCRIPTION_MODEL ?? "whisper-large-v3-turbo";
 const pollMs = Math.max(5000, Number(process.env.CLIP_WORKER_POLL_MS ?? 12000));
 const audioChunkSeconds = 480;
 
-if (!supabaseUrl || !serviceKey || !apiPublicUrl || !groqKey || !ffmpegPath) {
-  throw new Error("Clip worker requires SUPABASE_URL, SUPABASE_SECRET_KEY, API_PUBLIC_URL, GROQ_API_KEY and the ffmpeg-static binary.");
+if (!supabaseUrl || !serviceKey) {
+  throw new Error("Clip worker requires SUPABASE_URL and SUPABASE_SECRET_KEY.");
 }
 const db = createClient(supabaseUrl, serviceKey, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } });
 const workerId = "clip-worker-" + (process.env.HOSTNAME ?? randomBytes(6).toString("hex"));
@@ -182,4 +182,8 @@ async function main() {
 const stop=(signal:string)=>{console.info("["+service+"] Received "+signal+"; stopping.");stopping=true;};
 process.on("SIGINT",()=>stop("SIGINT"));
 process.on("SIGTERM",()=>stop("SIGTERM"));
-void main();
+if (!groqKey || !ffmpegPath) {
+  console.warn("["+service+"] Clip processing is disabled until GROQ_API_KEY and the FFmpeg binary are configured.");
+} else {
+  void main();
+}
