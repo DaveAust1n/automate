@@ -7,7 +7,7 @@ Clip Studio turns long-form videos into a ranked set of short-form edits.
 1. Choose a synced video from the creator's connected YouTube channel, or choose a standalone upload.
 2. Upload the original source file. A YouTube URL is used only to identify a video in the creator's own synced channel library; MetroSchedule does not download video media from YouTube.
 3. The API creates a tenant-owned clip_jobs record.
-4. The long-running worker downloads the private source object, extracts audio, transcribes it in short chunks, and sends timestamped transcript text to MetroSchedule AI.
+4. The long-running worker downloads the private source object, extracts audio, transcribes it in short chunks, samples up to 36 timestamped video frames, and sends transcript plus visual observations to MetroSchedule AI. Visual analysis uses Gemini when GEMINI_API_KEY is configured; transcription-only analysis remains available as a fallback.
 5. AI returns up to eight standalone clip candidates with validated source-relative timestamps, hooks, editorial scores, reasons and suggested captions.
 6. FFmpeg renders vertical MP4 files, attempts to burn subtitles from the transcript, and stores exports in a private bucket.
 7. The dashboard polls job status and displays signed, short-lived download links.
@@ -21,7 +21,8 @@ Clip Studio turns long-form videos into a ranked set of short-form edits.
 - API routes: POST /clips/jobs, GET /clips/jobs, and worker-only POST /internal/clips/analyse.
 - Worker queue: claim_due_clip_jobs RPC; stale processing jobs are reclaimable after 30 minutes.
 - Transcription: Groq speech transcription endpoint, called only from the worker.
-- Reasoning: the existing provider-independent askWithFallback AI router, augmented with recent creator feedback for personalised editorial selection.
+- Visual understanding: timestamped frame sampling with Gemini vision (default model gemini-2.5-flash), capped by CLIP_MAX_VISUAL_FRAMES (default 24, maximum 36). Visual failures fall back to transcript-only analysis.
+- Reasoning: the existing provider-independent askWithFallback AI router, augmented with recent creator feedback and explicit hook/context/completeness/visual-interest evaluation.
 - Rendering: pinned ffmpeg-static binary in the long-running worker.
 
 ## Environment
@@ -35,6 +36,9 @@ Set on the worker service:
 - SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY)
 - API_PUBLIC_URL
 - GROQ_API_KEY (required for speech transcription)
+- GEMINI_API_KEY (recommended for visual understanding; without it, clipping falls back to transcript-only analysis)
+- Optional CLIP_VISION_MODEL (defaults to gemini-2.5-flash)
+- Optional CLIP_MAX_VISUAL_FRAMES (defaults to 24; maximum 36)
 - Optional GROQ_TRANSCRIPTION_MODEL (defaults to whisper-large-v3-turbo)
 - Optional CLIP_WORKER_POLL_MS (defaults to 12000)
 
