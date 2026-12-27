@@ -738,6 +738,7 @@ app.post<{ Body: { transcript?: string; durationSeconds?: number; sourceTitle?: 
       if (!isWorkerRequestAuthorized(request.headers.authorization)) {
         return reply.code(401).send({ error: "Worker authentication failed." });
       }
+      if (!adminSupabase) return reply.code(503).send({ error: "Clip Studio is not configured." });
       const transcript = request.body?.transcript?.trim();
       const duration = Number(request.body?.durationSeconds);
       const userId = request.body?.userId?.trim();
