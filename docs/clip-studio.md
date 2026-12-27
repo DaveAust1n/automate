@@ -11,6 +11,7 @@ Clip Studio turns long-form videos into a ranked set of short-form edits.
 5. AI returns up to eight standalone clip candidates with validated source-relative timestamps, hooks, editorial scores, reasons and suggested captions.
 6. FFmpeg renders vertical MP4 files, attempts to burn subtitles from the transcript, and stores exports in a private bucket.
 7. The dashboard polls job status and displays signed, short-lived download links.
+8. The creator marks suggestions as a good fit or not a fit. MetroSchedule stores this feedback with the project and includes recent preferences in future clip-selection prompts.
 
 ## Infrastructure
 
@@ -20,7 +21,7 @@ Clip Studio turns long-form videos into a ranked set of short-form edits.
 - API routes: POST /clips/jobs, GET /clips/jobs, and worker-only POST /internal/clips/analyse.
 - Worker queue: claim_due_clip_jobs RPC; stale processing jobs are reclaimable after 30 minutes.
 - Transcription: Groq speech transcription endpoint, called only from the worker.
-- Reasoning: the existing provider-independent askWithFallback AI router.
+- Reasoning: the existing provider-independent askWithFallback AI router, augmented with recent creator feedback for personalised editorial selection.
 - Rendering: pinned ffmpeg-static binary in the long-running worker.
 
 ## Environment
@@ -53,6 +54,7 @@ Never expose service-role keys or the Groq key to the browser.
 - The YouTube source selector checks that the selected video belongs to the connected channel, then asks the creator for the original file.
 - No generic YouTube downloader is used.
 - Scores describe editorial suitability, not predicted views or virality.
+- Creator feedback is prompt-level personalisation, not model fine-tuning. It changes future suggestions for that account without training a shared model.
 - Center-crop vertical framing is the initial default. It does not yet perform face-aware reframing or a full timeline editor.
 - Generated clip captions are suggestions; burned subtitles are based on detected speech segments and may need review.
 - The creator must review each export before publishing.
