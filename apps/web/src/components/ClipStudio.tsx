@@ -4,7 +4,7 @@ import { Clapperboard, Clock3, Download, FileVideo, Film, LoaderCircle, Scissors
 import { Upload as TusUpload } from "tus-js-client";
 import "../clip-studio.css";
 
-type ChannelVideo = { youtube_video_id: string; title: string; duration_seconds?: number | null; thumbnail_url?: string | null };
+type ChannelVideo = { youtube_video_id?: string; title?: string; duration_seconds?: number | null; thumbnail_url?: string | null };
 type Clip = { start: number; end: number; title: string; hook: string; reason: string; score: number; caption: string; storagePath?: string; downloadUrl?: string; feedback?: "keep" | "reject" };
 type ClipJob = { id: string; status: "queued" | "processing" | "completed" | "failed"; source_title: string; source_type: "upload" | "youtube"; transcript?: string | null; video_duration_seconds?: number | null; clips: Clip[]; summary?: string | null; error_message?: string | null; created_at: string };
 
@@ -119,7 +119,7 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
           <button type="button" className={sourceType==="upload"?"active":""} onClick={()=>setSourceType("upload")}><Upload size={15}/> Upload a video</button>
           <button type="button" className={sourceType==="youtube"?"active":""} onClick={()=>setSourceType("youtube")}><Youtube size={15}/> My YouTube videos</button>
         </div>
-        {sourceType==="youtube"&&<label className="clip-field">Connected channel video<select value={selectedVideo} onChange={e=>setSelectedVideo(e.target.value)}><option value="">Choose a synced video</option>{videos.map(v=><option key={v.youtube_video_id} value={v.youtube_video_id}>{v.title}</option>)}</select><small>Choose a video from your connected channel, then provide its original source file below. YouTube does not provide a general-purpose video download endpoint.</small></label>}
+        {sourceType==="youtube"&&<label className="clip-field">Connected channel video<select value={selectedVideo} onChange={e=>setSelectedVideo(e.target.value)}><option value="">Choose a synced video</option>{videos.map(v=><option key={v.youtube_video_id??v.title??"video"} value={v.youtube_video_id??""}>{v.title??"Untitled video"}</option>)}</select><small>Choose a video from your connected channel, then provide its original source file below. YouTube does not provide a general-purpose video download endpoint.</small></label>}
         {sourceType==="upload"&&<label className="clip-field">Video name (optional)<input value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. My latest podcast episode"/></label>}
         <form onSubmit={e=>void createJob(e)}>
           <label className="clip-drop">
