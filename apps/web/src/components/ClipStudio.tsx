@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { Clapperboard, Clock3, Download, FileVideo, Film, LoaderCircle, Scissors, Sparkles, Upload, Youtube } from "lucide-react";
-import { supabase } from "../lib/supabase";
+import { Upload } from "tus-js-client";
+import "../clip-studio.css";
 import "../clip-studio.css";
 
 type ChannelVideo = { youtube_video_id: string; title: string; duration_seconds?: number | null; thumbnail_url?: string | null };
@@ -9,6 +10,8 @@ type Clip = { start: number; end: number; title: string; hook: string; reason: s
 type ClipJob = { id: string; status: "queued" | "processing" | "completed" | "failed"; source_title: string; source_type: "upload" | "youtube"; transcript?: string | null; video_duration_seconds?: number | null; clips: Clip[]; summary?: string | null; error_message?: string | null; created_at: string };
 
 const apiBase = () => (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "");
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
 const timecode = (seconds: number) => { const s=Math.max(0,Math.floor(seconds)); return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0"); };
 
 export default function ClipStudio({ session, videos }: { session: Session; videos: ChannelVideo[] }) {
@@ -19,6 +22,7 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
   const [job,setJob]=useState<ClipJob|null>(null);
   const [history,setHistory]=useState<ClipJob[]>([]);
   const [busy,setBusy]=useState(false);
+  const [uploadProgress,setUploadProgress]=useState(0);
   const [notice,setNotice]=useState("");
   const [error,setError]=useState("");
   const selected=useMemo(()=>videos.find(v=>v.youtube_video_id===selectedVideo),[videos,selectedVideo]);
@@ -40,7 +44,7 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
 
   async function createJob(event:React.FormEvent<HTMLFormElement>) {
     event.preventDefault();setError("");setNotice("");
-    if(!supabase){setError("Storage is not configured.");return;}
+    if(!supabaseUrl||!publishableKey){setError("Storage is not configured.");return;}
     if(!file){setError("Choose the original video file to analyse and render.");return;}
     if(!file.type.startsWith("video/")){setError("Choose a supported video file.");return;}
     if(file.size>2*1024*1024*1024){setError("The current source upload limit is 2 GB.");return;}
@@ -48,11 +52,26 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
     const sourceTitle=sourceType==="youtube"?(selected?.title??"YouTube video"):(title.trim()||file.name);
     setBusy(true);
     try{
-      setNotice("Uploading your source video securely…");
+      setNotice("Uploading your source video securely…");setUploadProgress(0);
       const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
       const path=session.user.id+"/"+crypto.randomUUID()+"-"+safeName;
-      const upload=await supabase.storage.from("clip-sources").upload(path,file,{contentType:file.type,upsert:false});
-      if(upload.error)throw upload.error;
+      const projectRef=new URL(supabaseUrl).hostname.split(".")[0];
+      await new Promise<void>((resolve,reject)=>{
+        const upload=new Upload(file,{
+          endpoint:"https://"+projectRef+".storage.supabase.co/storage/v1/upload/resumable",
+          retryDelays:[0,3000,5000,10000,20000],
+          headers:{authorization:"Bearer "+session.access_token,apikey:publishableKey},
+          uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,chunkSize:6*1024*1024,
+          metadata:{bucketName:"clip-sources",objectName:path,contentType:file.type,cacheControl:"3600"},
+          onError:reject,
+          onProgress:(uploaded,total)=>setUploadProgress(Math.round(uploaded/total*100)),
+          onSuccess:()=>resolve(),
+        });
+        void upload.findPreviousUploads().then(previous=>{
+          if(previous.length)upload.resumeFromPreviousUpload(previous[0]!);
+          upload.start();
+        }).catch(reject);
+      });
       const api=apiBase();if(!api)throw new Error("The clipping API URL is not configured.");
       const response=await fetch(api+"/clips/jobs",{
         method:"POST",
@@ -61,7 +80,7 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
       });
       const body=await response.json().catch(()=>({}));
       if(!response.ok||!body.job)throw new Error(body.error??"Could not create the clipping job.");
-      setJob(body.job);setNotice("Video received. MetroSchedule is transcribing it and finding clip-worthy moments.");
+      setJob(body.job);setNotice("Video received. MetroSchedule is transcribing it and finding clip-worthy moments.");setUploadProgress(100);
       setFile(null);setTitle("");
     }catch(e){setError(e instanceof Error?e.message:"Could not start clipping.");}
     finally{setBusy(false);}
@@ -90,7 +109,8 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
             <span>{file?(file.size/1024/1024).toFixed(1)+" MB · "+(file.type||"video"):"MP4, MOV, WebM and other browser-supported video files · Max 2 GB"}</span>
             <input type="file" accept="video/*" onChange={e=>setFile(e.target.files?.[0]??null)}/>
           </label>
-          <div className="clip-processing-note"><Sparkles size={15}/><span>AI transcribes the audio, scores moments for standalone value and renders selected clips in vertical format.</span></div>
+          <div className="clip-processing-note"><Sparkles size={15}/><span>AI transcribes the audio, scores moments for standalone value and renders selected clips in vertical format. Large uploads can resume after network interruptions.</span></div>
+          {busy&&<div className="clip-upload-progress"><span>Secure upload</span><b>{uploadProgress}%</b><i><span style={{width:uploadProgress+"%"}}/></i></div>
           <button className="ms-primary clip-start" type="submit" disabled={busy||!file||(sourceType==="youtube"&&!selected)}><Scissors size={16}/>{busy?"Uploading…":"Find my best clips"}</button>
         </form>
       </section>
