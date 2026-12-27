@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { Clapperboard, Clock3, Download, FileVideo, Film, LoaderCircle, Scissors, Sparkles, Upload, Youtube } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import "../clip-studio.css";
 
 type ChannelVideo = { youtube_video_id: string; title: string; duration_seconds?: number | null; thumbnail_url?: string | null };
 type Clip = { start: number; end: number; title: string; hook: string; reason: string; score: number; caption: string; storagePath?: string; downloadUrl?: string };
