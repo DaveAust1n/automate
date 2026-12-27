@@ -100,11 +100,11 @@ async function downloadSource(job: Job, destination: string) {
   if(!response.ok||!response.body)throw new Error("Could not download the source video (HTTP "+response.status+").");
   await pipeline(Readable.fromWeb(response.body as any),createWriteStream(destination));
 }
-async function requestClipAnalysis(transcript: string, durationSeconds: number, title: string) {
+async function requestClipAnalysis(transcript: string, durationSeconds: number, title: string, userId: string) {
   const response=await fetch(apiPublicUrl+"/internal/clips/analyse",{
     method:"POST",
     headers:{Authorization:"Bearer "+serviceKey,"Content-Type":"application/json"},
-    body:JSON.stringify({transcript,durationSeconds,sourceTitle:title}),
+    body:JSON.stringify({transcript,durationSeconds,sourceTitle:title,userId}),
     signal:AbortSignal.timeout(90000),
   });
   const body=await response.json().catch(()=>({})) as {summary?:string;clips?:SuggestedClip[];error?:string};
@@ -135,7 +135,7 @@ async function processJob(job: Job) {
     if(!duration||duration<15)throw new Error("Could not read the video duration or the video is too short.");
     const segments=await transcribeVideo(source,workDir);
     const transcript=segments.map(s=>"["+s.start.toFixed(1)+"-"+s.end.toFixed(1)+"] "+s.text).join("\n").slice(0,250000);
-    const analysis=await requestClipAnalysis(transcript,duration,job.source_title);
+    const analysis=await requestClipAnalysis(transcript,duration,job.source_title,job.user_id);
     if(!analysis.clips.length)throw new Error("The AI could not find any suitable standalone clips in this video.");
     const rendered:SuggestedClip[]=[];
     for(let i=0;i<analysis.clips.length;i++){
