@@ -110,7 +110,7 @@ async function analyseVisualFrames(source: string, workDir: string, duration: nu
     "-y", "-i", source, "-vf", "fps=1/" + interval + ",scale=768:-1:force_original_aspect_ratio=decrease",
     "-q:v", "5", "-frames:v", String(maxVisualFrames), pattern,
   ]);
-  const files = (await readdir(frameDir)).filter(name => /^frame-\d{3}\.jpg$/.test(name)).sort();
+  const files = (await readdir(frameDir)).filter(name => /^frame-(\d{3})\.jpg$/.test(name)).sort();
   if (!files.length) return { context: "", status: "no_frames" as const, framesAnalysed: 0 };
   const observations: string[] = [];
   for (let offset = 0; offset < files.length; offset += 5) {
@@ -125,7 +125,7 @@ async function analyseVisualFrames(source: string, workDir: string, duration: nu
       ].join(" "),
     }];
     for (const file of batch) {
-      const match = file.match(/frame-(\\d+)\.jpg/);
+      const match = file.match(/frame-(\d+)\.jpg/);
       const frameIndex = Number(match?.[1] ?? 1) - 1;
       const timestamp = frameIndex * interval;
       const bytes = await readFile(path.join(frameDir, file));
