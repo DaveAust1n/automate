@@ -58,7 +58,7 @@ begin
   select id from public.caption_jobs
   where (status='queued' or (status='processing' and updated_at<now()-interval '30 minutes'))
     and attempt_count<max_attempts
-  order by created_at for update skip locked limit greatest(1,least(coalesce(p_limit,1),2))
+  order by created_at for update skip locked limit greatest(1,least(coalesce(p_limit,1),3))
  )
  update public.caption_jobs j set status='processing',worker_lock_id=p_worker_id,
   attempt_count=j.attempt_count+1,started_at=now(),updated_at=now(),error_message=null
