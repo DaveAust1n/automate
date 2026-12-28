@@ -1,5 +1,3 @@
-import { readFile } from "node:fs/promises";
-
 export type TranscriptSegment = { start: number; end: number; text: string };
 
 export type CaptionStyle = {
