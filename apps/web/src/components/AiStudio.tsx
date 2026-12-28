@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import { Upload as TusUpload } from "tus-js-client";
 import type { FormEvent, KeyboardEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import FormattedMessage from "./FormattedMessage";
+
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
 import { Bot, Send, Sparkles, Youtube, Lightbulb, FileText, WandSparkles, Plus, Copy, Check, Share2, ArrowUpRight, BarChart3, RefreshCw, Bookmark, Clock3, ChevronRight, X } from "lucide-react";
 
 type Mode = "general" | "channel";
@@ -35,6 +39,9 @@ export default function AiStudio({ session }: { session: Session }) {
   const [mode, setMode] = useState<Mode>("general");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
+  const [attachedVideo, setAttachedVideo] = useState<File | null>(null);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
@@ -62,6 +69,75 @@ export default function AiStudio({ session }: { session: Session }) {
     try {
       const apiUrl = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "");
       if (!apiUrl) throw new Error("The AI API URL is not configured. Check the frontend VITE_API_URL setting.");
+      const scheduleIntent = /\\b(schedule|queue|set up|upload)\\b.{0,50}\\b(video|upload|publish)\\b/i.test(message) || /\\b(schedule|queue)\\b/i.test(message);
+      const captionIntent = /\\b(caption|captions|subtitle|subtitles)\\b/i.test(message);
+      const clipIntent = /\\b(clip|clips|shorts|short-form)\\b/i.test(message) && /\\b(make|create|cut|generate|turn|extract|find)\\b/i.test(message);
+      const actionKind = scheduleIntent ? "schedule" : captionIntent ? "caption" : clipIntent ? "clip" : null;
+
+      if (actionKind) {
+        if (!attachedVideo) {
+          setTurns([...next, { role: "assistant", content: "## Video needed\\n\\nAttach the original video file using **Attach video** below, then repeat your instruction. I need the source file before I can create a real job." }]);
+          return;
+        }
+        if (!supabaseUrl || !publishableKey) throw new Error("Secure video storage is not configured.");
+        if (!attachedVideo.type.startsWith("video/") || attachedVideo.size < 1 || attachedVideo.size > 2 * 1024 * 1024 * 1024) {
+          throw new Error("Attach a supported video file up to 2 GB.");
+        }
+        const scheduleMatch = message.match(/\\b(20\\d{2}-\\d{2}-\\d{2})[ T](\\d{1,2}:\\d{2})\\b/);
+        if (actionKind === "schedule" && !scheduleMatch) {
+          setTurns([...next, { role: "assistant", content: "## Scheduling details needed\\n\\nProvide the exact date and time in this format: **2027-01-05 14:30**. I will use your account timezone (Africa/Lagos by default) and keep the video private when it is uploaded to the publishing queue." }]);
+          return;
+        }
+        const apiRoot = apiUrl;
+        const bucket = actionKind === "schedule" ? "youtube-uploads" : actionKind === "caption" ? "caption-sources" : "clip-sources";
+        const mime = attachedVideo.type === "video/matroska" ? "video/x-matroska" : attachedVideo.type;
+        const safeName = attachedVideo.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+        const storagePath = session.user.id + "/" + crypto.randomUUID() + "-" + safeName;
+        setUploadingVideo(true);
+        await new Promise<void>((resolve, reject) => {
+          const projectRef = new URL(supabaseUrl).hostname.split(".")[0];
+          const upload = new TusUpload(attachedVideo, {
+            endpoint: "https://" + projectRef + ".storage.supabase.co/storage/v1/upload/resumable",
+            retryDelays: [0, 3000, 5000, 10000, 20000],
+            headers: { authorization: "Bearer " + session.access_token, apikey: publishableKey },
+            uploadDataDuringCreation: true, removeFingerprintOnSuccess: true, chunkSize: 6 * 1024 * 1024,
+            metadata: { bucketName: bucket, objectName: storagePath, contentType: mime, cacheControl: "3600", filename: attachedVideo.name },
+            onError: reject, onSuccess: () => resolve(),
+          });
+          void upload.findPreviousUploads().then(previous => { if (previous.length) upload.resumeFromPreviousUpload(previous[0]!); upload.start(); }).catch(reject);
+        });
+        let actionResponse: Response;
+        if (actionKind === "caption") {
+          actionResponse = await fetch(apiRoot + "/captions/jobs", {
+            method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+            body: JSON.stringify({ sourceTitle: attachedVideo.name, sourceStoragePath: storagePath, sourceFilename: attachedVideo.name, sourceMimeType: mime, sourceSizeBytes: attachedVideo.size, audioMode: "original", originalAudioVolume: 20 }),
+          });
+        } else if (actionKind === "clip") {
+          actionResponse = await fetch(apiRoot + "/clips/jobs", {
+            method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+            body: JSON.stringify({ sourceType: "upload", sourceTitle: attachedVideo.name, sourceStoragePath: storagePath, sourceFilename: attachedVideo.name, sourceMimeType: mime, sourceSizeBytes: attachedVideo.size, originalAudioVolume: 20 }),
+          });
+        } else {
+          const date = scheduleMatch![1], time = scheduleMatch![2];
+          const [hour, minute] = time.split(":").map(Number);
+          if (hour > 23 || minute > 59) throw new Error("Enter a valid 24-hour time, for example 14:30.");
+          const scheduledFor = new Date(date + "T" + time + ":00+01:00");
+          const titleMatch = message.match(/\\b(?:titled|title(?:d)?|called)\\s+["“]?([^"”\\n]+)["”]?/i);
+          const title = titleMatch?.[1]?.trim() || attachedVideo.name.replace(/\\.[^.]+$/, "").replace(/[_-]+/g, " ");
+          actionResponse = await fetch(apiRoot + "/ai/actions/schedule", {
+            method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+            body: JSON.stringify({ title, scheduledFor: scheduledFor.toISOString(), timezone: "Africa/Lagos", storagePath, filename: attachedVideo.name, mimeType: mime, sizeBytes: attachedVideo.size }),
+          });
+        }
+        const action = await actionResponse.json().catch(() => ({})) as { job?: { id: string; title?: string; source_title?: string; status: string; scheduled_for?: string }; error?: string };
+        if (!actionResponse.ok || !action.job) throw new Error(action.error ?? "The video action could not be started.");
+        const label = actionKind === "caption" ? "Caption Studio job" : actionKind === "clip" ? "Clip Studio job" : "Publishing schedule";
+        const detail = actionKind === "schedule" ? "**Scheduled for:** " + new Date(action.job.scheduled_for ?? "").toLocaleString("en-NG", { timeZone: "Africa/Lagos" }) : "**Status:** " + action.job.status;
+        setTurns([...next, { role: "assistant", content: "## " + label + " created\\n\\n**Video:** " + (action.job.title ?? action.job.source_title ?? attachedVideo.name) + "\\n\\n**Job ID:** " + action.job.id + "\\n\\n" + detail + "\\n\\nThe operation was accepted by MetroSchedule. You can track its progress in the relevant workspace." }]);
+        setAttachedVideo(null);
+        return;
+      }
+
       const syncIntent = /\b(sync|refresh|import)\b.{0,45}\b(youtube|channel|videos?)\b|\b(sync|refresh)\s+(my\s+)?(youtube|channel)\b/i.test(message);
       const analysisIntent =
         /\b(analy[sz]e|review|audit|check|summari[sz]e)\b.{0,55}\b(channel|performance|analytics|stats|growth)\b|\b(channel|performance|analytics)\b.{0,35}\b(analy[sz]e|review|audit)\b/i.test(message);
@@ -136,6 +212,7 @@ Your channel library and available data have been refreshed.`;
       setInput(message);
       setError(err instanceof Error ? err.message : "Could not reach MetroSchedule AI.");
     } finally {
+      setUploadingVideo(false);
       setLoading(false);
     }
   }
@@ -313,8 +390,10 @@ Your channel library and available data have been refreshed.`;
         )}
         {error && turns.length > 0 && <p className="ai-error" role="alert">{error}</p>}
         <form className="ai-composer" onSubmit={(event) => void sendMessage(event)}>
+          <input ref={fileInputRef} type="file" accept="video/*" hidden onChange={(event) => setAttachedVideo(event.target.files?.[0] ?? null)} />
+          {attachedVideo && <div className="ai-attached-video"><span>{attachedVideo.name}</span><button type="button" onClick={() => { setAttachedVideo(null); if (fileInputRef.current) fileInputRef.current.value = ""; }}>Remove</button></div>}
           <textarea value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={handleComposerKey} placeholder={mode === "general" ? "Ask about YouTube, content ideas, titles or scripts…" : "Ask a question about your channel…"} rows={2} maxLength={4000} disabled={loading} aria-label="Message MetroSchedule AI"/>
-          <div className="ai-composer-footer"><span>Enter to send · Shift + Enter for a new line · AI can make mistakes.</span><button className="button" type="submit" disabled={loading || !input.trim()}>{loading ? "Thinking…" : "Send"} <Send size={15}/></button></div>
+          <div className="ai-composer-footer"><span>Enter to send · Shift + Enter for a new line · AI can make mistakes.</span><div className="ai-composer-actions"><button className="ai-attach-button" type="button" onClick={() => fileInputRef.current?.click()} disabled={loading || uploadingVideo}><Upload size={15}/> Attach video</button><button className="button" type="submit" disabled={loading || (!input.trim() && !attachedVideo)}>{uploadingVideo ? "Uploading…" : loading ? "Working…" : "Send"} <Send size={15}/></button></div></div>
         </form>
       </div>
     </div>

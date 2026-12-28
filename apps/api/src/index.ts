@@ -619,6 +619,58 @@ app.post<{ Body: ChannelAnalysisBody }>("/youtube/analysis", async (request, rep
 });
 
 
+type AiScheduleBody = {
+  title?: string; description?: string; tags?: string[]; scheduledFor?: string; timezone?: string;
+  storagePath?: string; filename?: string; mimeType?: string; sizeBytes?: number;
+};
+app.post<{ Body: AiScheduleBody }>("/ai/actions/schedule", async (request, reply) => {
+  try {
+    if (!adminSupabase) return reply.code(503).send({ error: "Scheduling is not configured." });
+    const user = await authenticatedUser(request.headers.authorization);
+    if (!user) return reply.code(401).send({ error: "Sign in before scheduling a video." });
+    const body = request.body ?? {};
+    const title = String(body.title ?? "").trim().slice(0, 100);
+    const scheduledFor = new Date(String(body.scheduledFor ?? ""));
+    const timezone = String(body.timezone ?? "Africa/Lagos").trim().slice(0, 80);
+    const storagePath = String(body.storagePath ?? "").trim();
+    const filename = String(body.filename ?? "").trim().slice(0, 255);
+    const mimeType = String(body.mimeType ?? "").trim().slice(0, 100);
+    const sizeBytes = Number(body.sizeBytes);
+    if (!title || Number.isNaN(scheduledFor.getTime()) || scheduledFor.getTime() < Date.now() + 20 * 60 * 1000 ||
+        !storagePath.startsWith(user.id + "/") || !filename || !mimeType.startsWith("video/") ||
+        !Number.isSafeInteger(sizeBytes) || sizeBytes < 1 || sizeBytes > 2 * 1024 * 1024 * 1024) {
+      return reply.code(400).send({ error: "A title, valid future date/time (at least 20 minutes away), and uploaded video are required." });
+    }
+    try { new Intl.DateTimeFormat("en-US", { timeZone: timezone }).format(new Date()); }
+    catch { return reply.code(400).send({ error: "The selected timezone is invalid." }); }
+    const { data: channel, error: channelError } = await adminSupabase.from("youtube_channels")
+      .select("id").eq("user_id", user.id).order("connected_at", { ascending: false }).limit(1).maybeSingle();
+    if (channelError) throw channelError;
+    if (!channel) return reply.code(409).send({ error: "Connect a YouTube channel before scheduling a video." });
+    const { data: objects, error: storageError } = await adminSupabase.storage.from("youtube-uploads")
+      .list(user.id, { search: storagePath.slice(user.id.length + 1), limit: 100 });
+    if (storageError) throw storageError;
+    const objectName = storagePath.slice(user.id.length + 1);
+    if (!objects?.some((item: any) => item.name === objectName)) {
+      return reply.code(400).send({ error: "The uploaded video could not be found in your private storage. Please attach it again." });
+    }
+    const { data: job, error } = await adminSupabase.from("publishing_schedule").insert({
+      user_id: user.id, channel_id: channel.id, title,
+      description: String(body.description ?? "").trim().slice(0, 5000) || null,
+      scheduled_for: scheduledFor.toISOString(), timezone, status: "queued",
+      video_storage_path: storagePath, video_filename: filename, video_mime_type: mimeType,
+      video_size_bytes: sizeBytes,
+      tags: Array.isArray(body.tags) ? body.tags.map(tag => String(tag).trim()).filter(Boolean).slice(0, 30) : [],
+      category_id: "22", privacy_status: "private",
+    }).select("id,title,scheduled_for,timezone,status").single();
+    if (error) throw error;
+    return reply.code(202).send({ job });
+  } catch (error) {
+    request.log.error({ err: error }, "AI video scheduling failed");
+    return reply.code(500).send({ error: "Could not add this video to your publishing queue." });
+  }
+});
+
 type CreateClipJobBody = {
   sourceType?: "upload" | "youtube";
   sourceTitle?: string;
