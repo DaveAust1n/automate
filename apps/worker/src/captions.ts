@@ -111,16 +111,22 @@ function splitWords(text: string, maxWords: number) {
   return lines;
 }
 
-export function buildAssSubtitles(segments: TranscriptSegment[], styleInput: CaptionStyle, clipStart = 0, clipEnd = Number.POSITIVE_INFINITY) {
+export function buildAssSubtitles(segments: TranscriptSegment[], styleInput: CaptionStyle, clipStart = 0, clipEnd = Number.POSITIVE_INFINITY, resolution = { width: 1080, height: 1920 }) {
   const style = validateCaptionStyle(styleInput);
   const alignment = style.alignment === "top" ? 8 : style.alignment === "middle" ? 5 : 2;
   const borderStyle = style.backgroundOpacity > 0 ? 3 : 1;
   const backColour = assColor(style.background, style.backgroundOpacity);
+  const scale = Math.max(0.45, Math.min(1.5, resolution.height / 1920));
+  const fontSize = Math.round(style.fontSize * scale);
+  const outlineWidth = Number((style.outlineWidth * scale).toFixed(2));
+  const shadow = Number((style.shadow * scale).toFixed(2));
+  const margin = Math.round(70 * scale);
+  const marginV = Math.round(style.marginV * scale);
   const lines = [
-    "[Script Info]", "ScriptType: v4.00+", "PlayResX: 1080", "PlayResY: 1920", "ScaledBorderAndShadow: yes", "",
+    "[Script Info]", "ScriptType: v4.00+", "PlayResX: " + resolution.width, "PlayResY: " + resolution.height, "ScaledBorderAndShadow: yes", "",
     "[V4+ Styles]",
     "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-    "Style: Adaptive," + style.font + "," + style.fontSize + "," + assColor(style.primary) + "," + assColor(style.highlight) + "," + assColor(style.outline) + "," + backColour + "," + (style.bold ? -1 : 0) + ",0,0,0,100,100,0,0," + borderStyle + "," + style.outlineWidth + "," + style.shadow + "," + alignment + ",70,70," + style.marginV + ",1",
+    "Style: Adaptive," + style.font + "," + fontSize + "," + assColor(style.primary) + "," + assColor(style.highlight) + "," + assColor(style.outline) + "," + backColour + "," + (style.bold ? -1 : 0) + ",0,0,0,100,100,0,0," + borderStyle + "," + outlineWidth + "," + shadow + "," + alignment + "," + margin + "," + margin + "," + marginV + ",1",
     "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
   ];
   let count = 0;
