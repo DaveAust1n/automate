@@ -24,7 +24,18 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
   const [uploadProgress,setUploadProgress]=useState(0);
   const [pendingUpload,setPendingUpload]=useState<{fingerprint:string;path:string}|null>(null);
   const [feedbackBusy,setFeedbackBusy]=useState<number|null>(null);
-  const [notice,setNotice]=useState("");\n  const [audioMode,setAudioMode]=useState<"original"|"voiceover">("original");\n  const [voiceover,setVoiceover]=useState<Blob|null>(null);\n  const [voiceUrl,setVoiceUrl]=useState("");\n  const [previewUrl,setPreviewUrl]=useState("");\n  const [recording,setRecording]=useState(false);\n  const [recordingSeconds,setRecordingSeconds]=useState(0);\n  const [originalVolume,setOriginalVolume]=useState(20);\n  const recorder=useRef<MediaRecorder|null>(null);\n  const recorderStream=useRef<MediaStream|null>(null);\n  const recorderChunks=useRef<Blob[]>([]);\n  const recordingTimer=useRef<number|null>(null);
+  const [notice,setNotice]=useState("");
+  const [audioMode,setAudioMode]=useState<"original"|"voiceover">("original");
+  const [voiceover,setVoiceover]=useState<Blob|null>(null);
+  const [voiceUrl,setVoiceUrl]=useState("");
+  const [previewUrl,setPreviewUrl]=useState("");
+  const [recording,setRecording]=useState(false);
+  const [recordingSeconds,setRecordingSeconds]=useState(0);
+  const [originalVolume,setOriginalVolume]=useState(20);
+  const recorder=useRef<MediaRecorder|null>(null);
+  const recorderStream=useRef<MediaStream|null>(null);
+  const recorderChunks=useRef<Blob[]>([]);
+  const recordingTimer=useRef<number|null>(null);
   const [error,setError]=useState("");
   const selected=useMemo(()=>videos.find(v=>v.youtube_video_id===selectedVideo),[videos,selectedVideo]);
   useEffect(()=>{if(!file){setPreviewUrl("");return;}const url=URL.createObjectURL(file);setPreviewUrl(url);return()=>URL.revokeObjectURL(url);},[file]);
@@ -200,7 +211,8 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
         <div className="clip-signal"><span><Sparkles size={16}/></span><div><b>Strong opening hooks</b><small>Moments that make sense quickly and create curiosity.</small></div></div>
         <div className="clip-signal"><span><Film size={16}/></span><div><b>Complete ideas</b><small>Self-contained stories, explanations, reactions and insights.</small></div></div>
         <div className="clip-signal"><span><Clock3 size={16}/></span><div><b>Clean boundaries</b><small>Natural starts and endings without cutting off context.</small></div></div>
-        <div className="clip-signal"><span><Eye size={16}/></span><div><b>Visual understanding</b><small>Samples video frames to recognise demonstrations, scene changes and visible reactions when vision analysis is configured.</small></div></div>\n        <div className="clip-signal"><span><Clapperboard size={16}/></span><div><b>Short-form suitability</b><small>Clear value in a vertical 15–90 second edit.</small></div></div>
+        <div className="clip-signal"><span><Eye size={16}/></span><div><b>Visual understanding</b><small>Samples video frames to recognise demonstrations, scene changes and visible reactions when vision analysis is configured.</small></div></div>
+        <div className="clip-signal"><span><Clapperboard size={16}/></span><div><b>Short-form suitability</b><small>Clear value in a vertical 15–90 second edit.</small></div></div>
         <p className="clip-disclaimer">Clip scores are AI estimates of editorial strength, not predictions of views or virality.</p>
       </section>
     </div>
@@ -209,7 +221,8 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
       <div className="clip-results-head"><div><span className="clip-kicker">CURRENT PROJECT</span><h3>{job.source_title}</h3><p>{statusLabel}{job.video_duration_seconds?" · "+Math.round(job.video_duration_seconds/60)+" min source":""}</p></div><span className={"clip-status "+job.status}>{job.status}</span></div>
       {job.status==="queued"||job.status==="processing"?<div className="clip-progress"><LoaderCircle size={19}/><span>{job.status==="queued"?"Your video is queued for processing.":"Transcribing, evaluating highlights and rendering your clips. This can take a few minutes."}</span></div>:null}
       {job.error_message&&<div className="clip-error">{job.error_message}</div>}
-      {job.summary&&<p className="clip-summary">{job.summary}</p>}\n      {job.analysis_metadata&&<p className="clip-disclaimer">{job.analysis_metadata.visual_status==="complete"?"Visual analysis reviewed "+(job.analysis_metadata.visual_frames_analysed??0)+" sampled frames.": "Visual analysis was unavailable for this run; clip selection used transcript analysis."}</p>}
+      {job.summary&&<p className="clip-summary">{job.summary}</p>}
+      {job.analysis_metadata&&<p className="clip-disclaimer">{job.analysis_metadata.visual_status==="complete"?"Visual analysis reviewed "+(job.analysis_metadata.visual_frames_analysed??0)+" sampled frames.": "Visual analysis was unavailable for this run; clip selection used transcript analysis."}</p>}
       {!!job.clips?.length&&<div className="clip-card-grid">{job.clips.map((clip,index)=><article className="clip-card" key={job.id+"-"+index}>
         <div className="clip-card-top"><span>CLIP {String(index+1).padStart(2,"0")}</span><b>{clip.score}/100</b></div>
         <h4>{clip.title}</h4><p className="clip-hook">“{clip.hook}”</p>
