@@ -47,7 +47,7 @@ export default function SharedConversation() {
   return <main className="shared-chat-page">
     <header className="shared-chat-header"><a href="/" className="shared-chat-brand"><span className="brand-mark">M</span><span>metro<strong>schedule</strong></span></a><span>SHARED AI CONVERSATION</span></header>
     {loading ? <section className="shared-chat-invalid"><h1>Loading conversation…</h1></section> : view ? <section className="shared-chat-card">
-      <div className="shared-chat-title"><div><small>METROSCHEDULE AI · {view.mode === "channel" ? "MY CHANNEL" : "GENERAL YOUTUBE"}</small><h1>Shared conversation</h1><p>Read-only view. Anyone with this link can view this conversation.</p></div><a href="/" className="shared-chat-back"><ArrowLeft size={15}/> Open MetroSchedule</a></div>
+      <div className="shared-chat-title"><div><small>BOOMIN AI · {view.mode === "channel" ? "MY CHANNEL" : "GENERAL YOUTUBE"}</small><h1>Shared conversation</h1><p>Read-only view. Anyone with this link can view this conversation.</p></div><a href="/" className="shared-chat-back"><ArrowLeft size={15}/> Open BOOMIN</a></div>
       <div className="shared-chat-transcript">{view.turns.map((turn, index) => <article className={turn.role === "user" ? "shared-turn shared-user" : "shared-turn shared-assistant"} key={index}>
         <span className="shared-turn-avatar">{turn.role === "user" ? "YOU" : <Sparkles size={15}/>}</span>
         <div className="shared-turn-body"><div className="shared-turn-content">{turn.content}</div>
@@ -56,10 +56,10 @@ export default function SharedConversation() {
               {video.thumbnailUrl && <img src={video.thumbnailUrl} alt="" loading="lazy" style={videoIndex === 0 ? { width: "100%", aspectRatio: "16 / 9", objectFit: "cover", display: "block" } : undefined}/>}
               <span className="ai-research-card-copy" style={videoIndex === 0 ? { display: "block", padding: "12px 14px" } : undefined}>{videoIndex === 0 && <small style={{ display: "block", marginBottom: 6, fontWeight: 700 }}>MAIN VIDEO REFERENCE</small>}<strong>{video.title}</strong><small>{video.channelTitle}{video.viewCount != null ? " · " + Number(video.viewCount).toLocaleString() + " views" : ""}</small></span><span className="ai-research-open"><Youtube size={14}/> Watch</span></a>)}
           </div>}
-          {turn.role === "assistant" && <small className="shared-ai-label">MetroSchedule AI</small>}
+          {turn.role === "assistant" && <small className="shared-ai-label">BOOMIN</small>}
         </div>
       </article>)}</div>
       <p className="shared-chat-disclaimer">This is a shared, read-only copy. It does not include account credentials or allow the viewer to continue the original chat.</p>
-    </section> : <section className="shared-chat-invalid"><h1>{invalid ? "This share link is invalid or unavailable." : "This share link is invalid or incomplete."}</h1><p>Ask the person who shared it to create a new conversation link.</p><a href="/">Go to MetroSchedule <ArrowLeft size={14}/></a></section>}
+    </section> : <section className="shared-chat-invalid"><h1>{invalid ? "This share link is invalid or unavailable." : "This share link is invalid or incomplete."}</h1><p>Ask the person who shared it to create a new conversation link.</p><a href="/">Go to BOOMIN <ArrowLeft size={14}/></a></section>}
   </main>;
 }

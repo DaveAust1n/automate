@@ -1,7 +1,7 @@
 {
-  "name": "MetroSchedule",
-  "short_name": "MetroSchedule",
-  "description": "Your YouTube publishing workspace",
+  "name": "BOOMIN",
+  "short_name": "BOOMIN",
+  "description": "Your YouTube channel management workspace",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
