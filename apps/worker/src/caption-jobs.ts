@@ -6,6 +6,9 @@ import { mkdtemp, readFile, readdir, rm, writeFile, mkdir } from "node:fs/promis
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
+import { createWriteStream } from "node:fs";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
@@ -40,8 +43,7 @@ async function download(pathname: string, destination: string) {
   if (error || !data?.signedUrl) throw new Error("Could not create a secure media download link.");
   const response = await fetch(data.signedUrl);
   if (!response.ok || !response.body) throw new Error("Could not download uploaded media (HTTP " + response.status + ").");
-  const bytes = Buffer.from(await response.arrayBuffer());
-  await writeFile(destination, bytes);
+  await pipeline(Readable.fromWeb(response.body as any), createWriteStream(destination));
 }
 async function transcribe(audioPath: string, workDir: string): Promise<TranscriptSegment[]> {
   const pattern = path.join(workDir, "speech-%03d.mp3");
