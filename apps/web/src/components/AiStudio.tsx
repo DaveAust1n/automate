@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
+import FormattedMessage from "./FormattedMessage";
 import { Bot, Send, Sparkles, Youtube, Lightbulb, FileText, WandSparkles, Plus, Copy, Check, Share2, ArrowUpRight, BarChart3, RefreshCw, Bookmark, Clock3, ChevronRight, X } from "lucide-react";
 
 type Mode = "general" | "channel";
@@ -244,7 +245,7 @@ export default function AiStudio({ session }: { session: Session }) {
                       <span className="ai-research-open">Watch on YouTube ↗</span>
                     </a>
                   </div>}
-                  <div className="turn-content">{turn.content}</div>
+                  <div className="turn-content"><FormattedMessage content={turn.content}/></div>
                   {turn.role === "assistant" && !!turn.videos?.length && turn.videos.length > 1 && <div className="ai-research-results ai-research-results-supporting" aria-label="Supporting YouTube references">{turn.videos.slice(1).map((video) => (
                     <a className="ai-research-card" href={video.videoUrl} target="_blank" rel="noreferrer" key={video.videoId}>
                       {video.thumbnailUrl && <img src={video.thumbnailUrl} alt="" loading="lazy"/>}
