@@ -436,3 +436,4 @@ button:disabled{opacity:.6;cursor:wait}
 .ai-attached-video{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 12px;margin-bottom:8px;border:1px solid var(--border,#dbe2ea);border-radius:10px;font-size:13px}
 .ai-attached-video span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ai-attached-video button{border:0;background:transparent;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;font-size:12px}
+.shared-chat-brand img{width:29px;height:29px;display:block;object-fit:contain;border-radius:8px}

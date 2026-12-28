@@ -45,7 +45,7 @@ export default function SharedConversation() {
 
   const view = useMemo(() => data, [data]);
   return <main className="shared-chat-page">
-    <header className="shared-chat-header"><a href="/" className="shared-chat-brand"><span className="brand-mark">M</span><span>metro<strong>schedule</strong></span></a><span>SHARED AI CONVERSATION</span></header>
+    <header className="shared-chat-header"><a href="/" className="shared-chat-brand"><img src="/icons/icon.svg" alt="" aria-hidden="true"/><span>BOOMIN</span></a><span>SHARED CONVERSATION</span></header>
     {loading ? <section className="shared-chat-invalid"><h1>Loading conversation…</h1></section> : view ? <section className="shared-chat-card">
       <div className="shared-chat-title"><div><small>BOOMIN AI · {view.mode === "channel" ? "MY CHANNEL" : "GENERAL YOUTUBE"}</small><h1>Shared conversation</h1><p>Read-only view. Anyone with this link can view this conversation.</p></div><a href="/" className="shared-chat-back"><ArrowLeft size={15}/> Open BOOMIN</a></div>
       <div className="shared-chat-transcript">{view.turns.map((turn, index) => <article className={turn.role === "user" ? "shared-turn shared-user" : "shared-turn shared-assistant"} key={index}>
