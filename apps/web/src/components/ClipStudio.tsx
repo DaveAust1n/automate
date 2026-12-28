@@ -51,6 +51,8 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
     if(file.size>2*1024*1024*1024){setError("The current source upload limit is 2 GB.");return;}
     if(sourceType==="youtube"&&!selected){setError("Choose a video from your connected channel.");return;}
     const sourceTitle=sourceType==="youtube"?(selected?.title??"YouTube video"):(title.trim()||file.name);
+    // Supabase bucket allows the registered x-matroska MIME alias; browsers may report video/matroska.
+    const uploadMimeType=file.type==="video/matroska"?"video/x-matroska":file.type;
     setBusy(true);
     try{
       setNotice("Uploading your source video securely…");setUploadProgress(0);
@@ -65,7 +67,7 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
           retryDelays:[0,3000,5000,10000,20000],
           headers:{authorization:"Bearer "+session.access_token,apikey:publishableKey},
           uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,chunkSize:6*1024*1024,
-          metadata:{bucketName:"clip-sources",objectName:path,contentType:file.type,cacheControl:"3600"},
+          metadata:{bucketName:"clip-sources",objectName:path,contentType:uploadMimeType,cacheControl:"3600"},
           onError:reject,
           onProgress:(uploaded,total)=>setUploadProgress(Math.round(uploaded/total*100)),
           onSuccess:()=>resolve(),
@@ -79,7 +81,7 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
       const response=await fetch(api+"/clips/jobs",{
         method:"POST",
         headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},
-        body:JSON.stringify({sourceType,sourceTitle,sourceStoragePath:path,sourceFilename:file.name,sourceMimeType:file.type,sourceSizeBytes:file.size,sourceYoutubeVideoId:sourceType==="youtube"?selectedVideo:null})
+        body:JSON.stringify({sourceType,sourceTitle,sourceStoragePath:path,sourceFilename:file.name,sourceMimeType:uploadMimeType,sourceSizeBytes:file.size,sourceYoutubeVideoId:sourceType==="youtube"?selectedVideo:null})
       });
       const body=await response.json().catch(()=>({}));
       if(!response.ok||!body.job)throw new Error(body.error??"Could not create the clipping job.");
