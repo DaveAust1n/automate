@@ -1,8 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="BOOMIN">
-  <defs>
-    <linearGradient id="boomin-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0a2238"/><stop offset="1" stop-color="#102f49"/></linearGradient>
-    <linearGradient id="boomin-mark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#39e2d0"/><stop offset="1" stop-color="#42a7ff"/></linearGradient>
-  </defs>
-  <rect width="512" height="512" rx="116" fill="url(#boomin-bg)"/>
-  <path d="M150 112h128c74 0 119 38 119 99 0 39-21 69-56 84 45 13 71 46 71 91 0 70-54 114-139 114H150V112zm77 66v91h48c30 0 47-16 47-45s-17-46-48-46h-47zm0 153v101h57c34 0 53-17 53-50 0-32-20-51-55-51h-55z" fill="url(#boomin-mark)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#071A2B"/>
+  <path d="M92 374V138h82l82 108 82-108h82v236h-82V260l-82 105-82-105v114z" fill="#F5F7FA"/>
+  <circle cx="408" cy="376" r="34" fill="#B7F34A"/>
 </svg>
