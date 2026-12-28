@@ -62,9 +62,9 @@ export default function AiStudio({ session }: { session: Session }) {
     try {
       const apiUrl = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "");
       if (!apiUrl) throw new Error("The AI API URL is not configured. Check the frontend VITE_API_URL setting.");
-      const syncIntent = /\\b(sync|refresh|import)\\b.{0,45}\\b(youtube|channel|videos?)\\b|\\b(sync|refresh)\\s+(my\\s+)?(youtube|channel)\\b/i.test(message);
-      const analysisIntent = requestMode === "channel" &&
-        /\\b(analy[sz]e|review|audit|check|summari[sz]e)\\b.{0,55}\\b(channel|performance|analytics|stats|growth)\\b|\\b(channel|performance|analytics)\\b.{0,35}\\b(analy[sz]e|review|audit)\\b/i.test(message);
+      const syncIntent = /\b(sync|refresh|import)\b.{0,45}\b(youtube|channel|videos?)\b|\b(sync|refresh)\s+(my\s+)?(youtube|channel)\b/i.test(message);
+      const analysisIntent =
+        /\b(analy[sz]e|review|audit|check|summari[sz]e)\b.{0,55}\b(channel|performance|analytics|stats|growth)\b|\b(channel|performance|analytics)\b.{0,35}\b(analy[sz]e|review|audit)\b/i.test(message);
 
       // These are real authenticated operations, not AI-generated claims.
       if (syncIntent) {
@@ -95,7 +95,7 @@ Your channel library and available data have been refreshed.`;
       }
 
       if (analysisIntent) {
-        const daysMatch = message.match(/\\b(7|28|90|365)\\s*days?\\b/i);
+        const daysMatch = message.match(/\b(7|28|90|365)\s*days?\b/i);
         const days = daysMatch ? Number(daysMatch[1]) : 28;
         const actionResponse = await fetch(`${apiUrl}/youtube/analysis`, {
           method: "POST",
