@@ -41,6 +41,7 @@ export default function AiStudio({ session }: { session: Session }) {
   const [input, setInput] = useState("");
   const [attachedVideo, setAttachedVideo] = useState<File | null>(null);
   const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [pendingSchedule, setPendingSchedule] = useState<{ title: string; scheduledFor: string; timezone: string; storagePath: string; filename: string; mimeType: string; sizeBytes: number } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -69,6 +70,23 @@ export default function AiStudio({ session }: { session: Session }) {
     try {
       const apiUrl = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "");
       if (!apiUrl) throw new Error("The AI API URL is not configured. Check the frontend VITE_API_URL setting.");
+      if (pendingSchedule && /^(confirm|yes|confirm schedule|go ahead|proceed)$/i.test(message.trim())) {
+        const response = await fetch(apiUrl + "/ai/actions/schedule", {
+          method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+          body: JSON.stringify(pendingSchedule),
+        });
+        const result = await response.json().catch(() => ({})) as { job?: { id: string; title: string; scheduled_for: string; status: string }; error?: string };
+        if (!response.ok || !result.job) throw new Error(result.error ?? "The video could not be added to the publishing queue.");
+        setPendingSchedule(null);
+        setTurns([...next, { role: "assistant", content: "## Video added to the publishing queue\\n\\n**Title:** " + result.job.title + "\\n\\n**Scheduled for:** " + new Date(result.job.scheduled_for).toLocaleString("en-NG", { timeZone: "Africa/Lagos" }) + "\\n\\n**Job ID:** " + result.job.id + "\\n\\nThe upload is queued as private. MetroSchedule will process it ahead of the scheduled time." }]);
+        return;
+      }
+      if (pendingSchedule && /^(cancel|cancel schedule|no)$/i.test(message.trim())) {
+        setPendingSchedule(null);
+        setTurns([...next, { role: "assistant", content: "The pending schedule was cancelled. The uploaded source remains private in storage and was not added to the publishing queue." }]);
+        return;
+      }
+
       const scheduleIntent = /\b(schedule|queue|set up|upload)\b.{0,50}\b(video|upload|publish)\b/i.test(message) || /\b(schedule|queue)\b/i.test(message);
       const captionIntent = /\b(caption|captions|subtitle|subtitles)\b/i.test(message);
       const clipIntent = /\b(clip|clips|shorts|short-form)\b/i.test(message) && /\b(make|create|cut|generate|turn|extract|find)\b/i.test(message);
@@ -122,12 +140,14 @@ export default function AiStudio({ session }: { session: Session }) {
           const [hour, minute] = time.split(":").map(Number);
           if (hour > 23 || minute > 59) throw new Error("Enter a valid 24-hour time, for example 14:30.");
           const scheduledFor = new Date(date + "T" + time + ":00+01:00");
-          const titleMatch = message.match(/\b(?:titled|title(?:d)?|called)\s+["“]?([^"”\\n]+)["”]?/i);
+          if (Number.isNaN(scheduledFor.getTime()) || scheduledFor.toISOString().slice(0, 10) !== date) throw new Error("Enter a valid calendar date.");
+          const titleMatch = message.match(/\b(?:titled|called)\s+["“]?(.+?)["”]?(?=\s+(?:for|on|at)\s+20\d{2}|$)/i);
           const title = titleMatch?.[1]?.trim() || attachedVideo.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
-          actionResponse = await fetch(apiRoot + "/ai/actions/schedule", {
-            method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
-            body: JSON.stringify({ title, scheduledFor: scheduledFor.toISOString(), timezone: "Africa/Lagos", storagePath, filename: attachedVideo.name, mimeType: mime, sizeBytes: attachedVideo.size }),
-          });
+          setPendingSchedule({ title, scheduledFor: scheduledFor.toISOString(), timezone: "Africa/Lagos", storagePath, filename: attachedVideo.name, mimeType: mime, sizeBytes: attachedVideo.size });
+          setAttachedVideo(null);
+          if (fileInputRef.current) fileInputRef.current.value = "";
+          setTurns([...next, { role: "assistant", content: "## Confirm video schedule\\n\\n**Video:** " + title + "\\n\\n**Date and time:** " + scheduledFor.toLocaleString("en-NG", { timeZone: "Africa/Lagos" }) + " (Africa/Lagos)\\n\\nThe video has been uploaded to private storage but has **not** been queued yet. Confirm below to add it to your publishing schedule." }]);
+          return;
         }
         const action = await actionResponse.json().catch(() => ({})) as { job?: { id: string; title?: string; source_title?: string; status: string; scheduled_for?: string }; error?: string };
         if (!actionResponse.ok || !action.job) throw new Error(action.error ?? "The video action could not be started.");
@@ -394,7 +414,7 @@ Your channel library and available data have been refreshed.`;
           <input ref={fileInputRef} type="file" accept="video/*" hidden onChange={(event) => setAttachedVideo(event.target.files?.[0] ?? null)} />
           {attachedVideo && <div className="ai-attached-video"><span>{attachedVideo.name}</span><button type="button" onClick={() => { setAttachedVideo(null); if (fileInputRef.current) fileInputRef.current.value = ""; }}>Remove</button></div>}
           <textarea value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={handleComposerKey} placeholder={mode === "general" ? "Ask about YouTube, content ideas, titles or scripts…" : "Ask a question about your channel…"} rows={2} maxLength={4000} disabled={loading} aria-label="Message MetroSchedule AI"/>
-          <div className="ai-composer-footer"><span>Enter to send · Shift + Enter for a new line · AI can make mistakes.</span><div className="ai-composer-actions"><button className="ai-attach-button" type="button" onClick={() => fileInputRef.current?.click()} disabled={loading || uploadingVideo}><Upload size={15}/> Attach video</button><button className="button" type="submit" disabled={loading || (!input.trim() && !attachedVideo)}>{uploadingVideo ? "Uploading…" : loading ? "Working…" : "Send"} <Send size={15}/></button></div></div>
+          <div className="ai-composer-footer"><span>Enter to send · Shift + Enter for a new line · AI can make mistakes.</span><div className="ai-composer-actions">{pendingSchedule && <><button className="ai-attach-button" type="button" disabled={loading} onClick={() => void sendMessage(undefined, "Confirm schedule")}>Confirm schedule</button><button className="ai-attach-button" type="button" disabled={loading} onClick={() => void sendMessage(undefined, "Cancel schedule")}>Cancel</button></>}<button className="ai-attach-button" type="button" onClick={() => fileInputRef.current?.click()} disabled={loading || uploadingVideo}><Upload size={15}/> Attach video</button><button className="button" type="submit" disabled={loading || (!input.trim() && !attachedVideo)}>{uploadingVideo ? "Uploading…" : loading ? "Working…" : "Send"} <Send size={15}/></button></div></div>
         </form>
       </div>
     </div>
