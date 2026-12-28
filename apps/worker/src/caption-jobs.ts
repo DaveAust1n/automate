@@ -20,7 +20,7 @@ const db = supabaseUrl && serviceKey ? createClient(supabaseUrl, serviceKey, { a
 type CaptionJob = {
   id: string; user_id: string; source_title: string; source_storage_path: string;
   voiceover_storage_path: string | null; audio_mode: "original" | "voiceover";
-  original_audio_volume: number; attempt_count: number; max_attempts: number;
+  original_audio_volume: number; attempt_count: number; max_attempts: number; transcript_segments?: TranscriptSegment[] | null;
 };
 function ffmpeg(args: string[]) {
   if (!ffmpegPath) throw new Error("FFmpeg is not installed in the caption worker.");
@@ -93,7 +93,8 @@ async function processJob(job: CaptionJob) {
       if (!job.voiceover_storage_path) throw new Error("Record or upload a voice-over before processing.");
       await download(job.voiceover_storage_path,audioPath);
     }
-    const segments=await transcribe(audioPath,workDir);
+    const savedSegments=Array.isArray(job.transcript_segments) ? job.transcript_segments : [];
+    const segments=savedSegments.length ? savedSegments : await transcribe(audioPath,workDir);
     const frames=await analyseFrames(source,workDir,duration).catch(error=>{
       console.warn("[caption-worker] Frame sampling unavailable; using default caption style.",error);
       return [] as string[];
