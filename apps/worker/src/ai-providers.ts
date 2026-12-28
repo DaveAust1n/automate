@@ -125,6 +125,40 @@ export async function generateCaptionTextJson(prompt: string): Promise<{ value: 
   throw new Error("All caption text providers failed. " + failures.join(" | ").slice(0, 900));
 }
 
+export async function transcribeAudioWithFallback(audioPath: string, offsetSeconds = 0): Promise<{ segments: Array<{ start: number; end: number; text: string }>; provider: ProviderName; model: string }> {
+  const order=(env("CAPTION_TRANSCRIPTION_PROVIDER_ORDER")||"groq,openai").split(",").map(value=>value.trim().toLowerCase()).filter(Boolean) as ProviderName[];
+  const failures:string[]=[];
+  const audio=await readFile(audioPath);
+  for(const name of order){
+    if(name!=="groq"&&name!=="openai")continue;
+    const apiKey=env(name==="groq"?"GROQ_API_KEY":"OPENAI_API_KEY");
+    const model=env(name==="groq"?"GROQ_CAPTION_TRANSCRIPTION_MODEL":"OPENAI_CAPTION_TRANSCRIPTION_MODEL")||
+      (name==="groq"?env("GROQ_TRANSCRIPTION_MODEL")||"whisper-large-v3-turbo":"whisper-1");
+    if(!apiKey)continue;
+    const baseUrl=(name==="groq"?env("GROQ_API_BASE_URL")||"https://api.groq.com/openai/v1":env("OPENAI_API_BASE_URL")||"https://api.openai.com/v1").replace(/\/$/,"");
+    try{
+      const form=new FormData();
+      form.set("file",new Blob([new Uint8Array(audio)]),audioPath.split(/[\\/]/).pop()||"audio.mp3");
+      form.set("model",model);
+      form.set("response_format","verbose_json");
+      form.append("timestamp_granularities[]","segment");
+      const response=await fetch(baseUrl+"/audio/transcriptions",{method:"POST",headers:{Authorization:"Bearer "+apiKey},body:form,signal:AbortSignal.timeout(120000)});
+      const payload=await response.json().catch(()=>({})) as any;
+      if(!response.ok)throw new Error(name+" transcription failed (HTTP "+response.status+"): "+String(payload.error?.message??"Unknown error").slice(0,250));
+      const segments=Array.isArray(payload.segments)?payload.segments.map((segment:any)=>({start:offsetSeconds+Number(segment.start),end:offsetSeconds+Number(segment.end),text:String(segment.text??"").trim()})).filter((segment:any)=>segment.text&&segment.end>segment.start):
+        (typeof payload.text==="string"&&payload.text.trim()?[{start:offsetSeconds,end:offsetSeconds+420,text:payload.text.trim()}]:[]);
+      if(!segments.length)throw new Error(name+" returned no transcript segments.");
+      console.info("[metroschedule-ai-providers] speech transcription completed with "+name+"/"+model);
+      return {segments,provider:name,model};
+    }catch(error){
+      const message=error instanceof Error?error.message:"Unknown transcription error";
+      failures.push(message);
+      console.warn("[metroschedule-ai-providers] "+name+" transcription failed; trying next provider.");
+    }
+  }
+  throw new Error("All configured speech transcription providers failed. "+(failures.join(" | ")||"Configure GROQ_API_KEY or OPENAI_API_KEY."));
+}
+
 export function getCaptionProviderConfiguration() {
   return {
     visionOrder: env("CAPTION_VISION_PROVIDER_ORDER") || "gemini,groq,openai",
