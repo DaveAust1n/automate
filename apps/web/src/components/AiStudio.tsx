@@ -152,7 +152,7 @@ export default function AiStudio({ session }: { session: Session }) {
         const action = await actionResponse.json().catch(() => ({})) as { job?: { id: string; title?: string; source_title?: string; status: string; scheduled_for?: string }; error?: string };
         if (!actionResponse.ok || !action.job) throw new Error(action.error ?? "The video action could not be started.");
         const label = actionKind === "caption" ? "Caption Studio job" : actionKind === "clip" ? "Clip Studio job" : "Publishing schedule";
-        const detail = actionKind === "schedule" ? "**Scheduled for:** " + new Date(action.job.scheduled_for ?? "").toLocaleString("en-NG", { timeZone: "Africa/Lagos" }) : "**Status:** " + action.job.status;
+        const detail = "**Status:** " + action.job.status;
         setTurns([...next, { role: "assistant", content: "## " + label + " created\n\n**Video:** " + (action.job.title ?? action.job.source_title ?? attachedVideo.name) + "\n\n**Job ID:** " + action.job.id + "\n\n" + detail + "\n\nThe operation was accepted by MetroSchedule. You can track its progress in the relevant workspace." }]);
         setAttachedVideo(null);
         if (fileInputRef.current) fileInputRef.current.value = "";
