@@ -18,7 +18,8 @@ export default function CaptionStudio({session}:{session:Session}) {
   const [recording,setRecording]=useState(false);
   const [voiceover,setVoiceover]=useState<Blob|null>(null);
   const [voiceUrl,setVoiceUrl]=useState("");
-  const [elapsed,setElapsed]=useState(0);\n  const [sourcePreviewUrl,setSourcePreviewUrl]=useState("");
+  const [elapsed,setElapsed]=useState(0);
+  const [sourcePreviewUrl,setSourcePreviewUrl]=useState("");
   const [job,setJob]=useState<CaptionJob|null>(null);
   const [history,setHistory]=useState<CaptionJob[]>([]);
   const [segments,setSegments]=useState<Segment[]>([]);
