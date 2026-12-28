@@ -178,12 +178,13 @@ async function requestClipAnalysis(transcript: string, visualContext: string, du
   if(!response.ok)throw new Error(body.error??"AI could not select clip moments.");
   return {summary:body.summary??"",clips:Array.isArray(body.clips)?body.clips:[]};
 }
-async function renderClip(source: string, workDir: string, clip: SuggestedClip, segments: TranscriptSegment[], index: number) {
+async function renderClip(source: string, workDir: string, clip: SuggestedClip, segments: TranscriptSegment[], index: number, captionStyle: CaptionStyle) {
   const output=path.join(workDir,"clip-"+String(index+1).padStart(2,"0")+".mp4");
-  const srt=path.join(workDir,"clip-"+String(index+1).padStart(2,"0")+".srt");
-  await writeFile(srt,makeSrt(segments,clip),"utf8");
+  const ass=path.join(workDir,"clip-"+String(index+1).padStart(2,"0")+".ass");
+  const subtitleTrack=buildAssSubtitles(segments,captionStyle,clip.start,clip.end);
+  await writeFile(ass,subtitleTrack.content,"utf8");
   const duration=clip.end-clip.start;
-  const videoFilter="scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,subtitles="+srt.replace(/\\/g,"/");
+  const videoFilter="scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,subtitles="+ass.replace(/\\/g,"/");
   try {
     await runFfmpeg(["-y","-ss",String(clip.start),"-i",source,"-t",String(duration),"-vf",videoFilter,"-c:v","libx264","-preset","veryfast","-crf","23","-c:a","aac","-b:a","128k","-movflags","+faststart",output]);
   } catch {
@@ -210,10 +211,10 @@ async function processJob(job: Job) {
     }
     const captionStyle=await analyseCaptionStyleFromFrames(visual.framePaths);\n    const analysis=await requestClipAnalysis(transcript,visual.context,duration,job.source_title,job.user_id);
     if(!analysis.clips.length)throw new Error("The AI could not find any suitable standalone clips in this video.");
-    const rendered:SuggestedClip[]=[];
+    const rendered:SuggestedClip[]=[];\n    let captionCueCount=0;
     for(let i=0;i<analysis.clips.length;i++){
       const clip=analysis.clips[i]!;
-      const output=await renderClip(source,workDir,clip,segments,i,captionStyle);
+      const output=await renderClip(source,workDir,clip,segments,i,captionStyle);\n      captionCueCount+=buildAssSubtitles(segments,captionStyle,clip.start,clip.end).cueCount;
       const storagePath=job.user_id+"/"+job.id+"/clip-"+String(i+1).padStart(2,"0")+".mp4";
       const bytes=await readFile(output);
       const {error}=await db.storage.from("clip-exports").upload(storagePath,bytes,{contentType:"video/mp4",upsert:true});
@@ -222,7 +223,7 @@ async function processJob(job: Job) {
     }
     const {error}=await db.from("clip_jobs").update({
       status:"completed",transcript,video_duration_seconds:Math.round(duration),
-      summary:analysis.summary,clips:rendered,analysis_metadata:{visual_status:visual.status,visual_frames_analysed:visual.framesAnalysed,caption_style:captionStyle,caption_cues:rendered.length?subtitlesCount(rendered):0},completed_at:new Date().toISOString(),
+      summary:analysis.summary,clips:rendered,analysis_metadata:{visual_status:visual.status,visual_frames_analysed:visual.framesAnalysed,caption_style:captionStyle,caption_cues:captionCueCount},completed_at:new Date().toISOString(),
       worker_lock_id:null,updated_at:new Date().toISOString(),error_message:null,
     }).eq("id",job.id).eq("worker_lock_id",workerId);
     if(error)throw error;
