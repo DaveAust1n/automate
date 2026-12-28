@@ -194,7 +194,7 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
               <button type="button" className={audioMode==="voiceover"?"active":""} onClick={()=>setAudioMode("voiceover")}><Mic size={14}/> My voice-over</button>
             </div>
             {audioMode==="voiceover"&&<div className="clip-voice-recorder">
-              <div><b>{recording?"Recording voice-over":voiceover?"Voice-over ready":"Record while previewing your video"}</b><small>{recording?elapsedLabel(recordingSeconds):voiceover?Math.round(voiceover.size/1024)+" KB saved":"Play the video preview above, then record your narration."}</small></div>
+              <div><b>{recording?"Recording voice-over":voiceover?"Voice-over ready":"Record while previewing your video"}</b><small>{recording?elapsedLabel(recordingSeconds):voiceover?Math.round(voiceover.size/1024)+" KB saved":"Start the video preview at 00:00, then record while it plays so your voice-over stays aligned."}</small></div>
               {recording?<button type="button" onClick={stopVoiceRecording}><Pause size={14}/> Stop</button>:<button type="button" onClick={()=>void startVoiceRecording()}><Mic size={14}/> {voiceover?"Record again":"Start recording"}</button>}
               {voiceUrl&&<audio controls src={voiceUrl}/>}
               <label>Original video audio underneath <b>{originalVolume}%</b><input type="range" min="0" max="100" value={originalVolume} onChange={e=>setOriginalVolume(Number(e.target.value))}/><small>Set to 0% to use only your voice-over.</small></label>
