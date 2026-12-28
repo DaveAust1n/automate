@@ -1,4 +1,5 @@
 import "./clips.js";
+import "./caption-jobs.js";
 import { createClient } from "@supabase/supabase-js";
 import { randomBytes } from "node:crypto";
 
