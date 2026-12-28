@@ -210,12 +210,15 @@ async function processJob(job: Job) {
     } catch (error) {
       console.warn("[" + service + "] Visual analysis unavailable; continuing with transcript analysis:", error);
     }
-    const captionStyle=await analyseCaptionStyleFromFrames(visual.framePaths);\n    const analysis=await requestClipAnalysis(transcript,visual.context,duration,job.source_title,job.user_id);
+    const captionStyle=await analyseCaptionStyleFromFrames(visual.framePaths);
+    const analysis=await requestClipAnalysis(transcript,visual.context,duration,job.source_title,job.user_id);
     if(!analysis.clips.length)throw new Error("The AI could not find any suitable standalone clips in this video.");
-    const rendered:SuggestedClip[]=[];\n    let captionCueCount=0;
+    const rendered:SuggestedClip[]=[];
+    let captionCueCount=0;
     for(let i=0;i<analysis.clips.length;i++){
       const clip=analysis.clips[i]!;
-      const output=await renderClip(source,workDir,clip,segments,i,captionStyle);\n      captionCueCount+=buildAssSubtitles(segments,captionStyle,clip.start,clip.end).cueCount;
+      const output=await renderClip(source,workDir,clip,segments,i,captionStyle);
+      captionCueCount+=buildAssSubtitles(segments,captionStyle,clip.start,clip.end).cueCount;
       const storagePath=job.user_id+"/"+job.id+"/clip-"+String(i+1).padStart(2,"0")+".mp4";
       const bytes=await readFile(output);
       const {error}=await db.storage.from("clip-exports").upload(storagePath,bytes,{contentType:"video/mp4",upsert:true});
