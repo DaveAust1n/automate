@@ -252,6 +252,9 @@ Your channel library and available data have been refreshed.`;
     if (loading) return;
     setTurns([]);
     setInput("");
+    setAttachedVideo(null);
+    setPendingSchedule(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
     setError("");
     setCopiedIndex(null);
   }
