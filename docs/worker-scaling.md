@@ -16,9 +16,9 @@ Each queue uses its existing Supabase claim RPC. The database claim operation re
 
 ## Concurrency
 
-Conservative code defaults are publishing 2, clips 1 and captions 1 per process. Values are bounded to publishing 1–20 and media workers 1–3. The Supabase claim RPCs cap both Clip and Caption batches at 3. The initial scale-out targets are publishing 10, clips 3 and captions 3 active jobs, but these are not capacity guarantees.
+Conservative code defaults are publishing 2, clips 1 and captions 1 per process. Values are bounded to publishing 1–5 and media workers 1–3. The live YouTube publishing claim RPC caps each batch at 5; Clip Studio caps batches at 3. The pending Caption Studio migration is set to cap batches at 3. The initial scale-out targets are publishing 10, clips 3 and captions 3 active jobs, but these are not capacity guarantees.
 
-Set these values on the matching Railway service only after measuring CPU, memory, queue latency, job duration, provider throttling and failure rates. Replica count multiplies per-process concurrency, so avoid scaling both dimensions at once without load testing.
+For the initial publishing target of 10 active jobs, use two replicas at concurrency 5 each; the database claim RPC will not return more than 5 jobs per batch. Start Clip and Caption at one replica with concurrency 3 each only after resource tests. Set these values on the matching Railway service only after measuring CPU, memory, queue latency, job duration, provider throttling and failure rates. Replica count multiplies per-process concurrency, so avoid scaling both dimensions at once without load testing.
 
 ## Required service configuration
 
