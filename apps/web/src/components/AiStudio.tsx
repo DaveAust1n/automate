@@ -101,7 +101,7 @@ export default function AiStudio({ session }: { session: Session }) {
         if (!attachedVideo.type.startsWith("video/") || attachedVideo.size < 1 || attachedVideo.size > 2 * 1024 * 1024 * 1024) {
           throw new Error("Attach a supported video file up to 2 GB.");
         }
-        const scheduleMatch = message.match(/\b(20\\d{2}-\\d{2}-\\d{2})[ T](\\d{1,2}:\\d{2})\b/);
+        const scheduleMatch = message.match(/\b(20\d{2}-\d{2}-\d{2})[ T](\d{1,2}:\d{2})\b/);
         if (actionKind === "schedule" && !scheduleMatch) {
           setTurns([...next, { role: "assistant", content: "## Scheduling details needed\n\nProvide the exact date and time in this format: **2027-01-05 14:30**. I will use your account timezone (Africa/Lagos by default) and keep the video private when it is uploaded to the publishing queue." }]);
           return;
