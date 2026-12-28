@@ -56,20 +56,38 @@ function callbackUri() {
   return `${apiPublicUrl}/auth/youtube/callback`;
 }
 
+const allowedAppOrigins = new Set(
+  [
+    appUrl,
+    "https://schedule.metrodevops.com.ng",
+    "https://boomin.com.ng",
+    ...(process.env.APP_ALLOWED_ORIGINS ?? "").split(","),
+  ]
+    .map((value) => value?.trim())
+    .filter((value): value is string => Boolean(value))
+    .map((value) => {
+      try {
+        return new URL(value).origin;
+      } catch {
+        return "";
+      }
+    })
+    .filter(Boolean),
+);
+
 function dashboardOriginFromState(state: string) {
   const encodedOrigin = state.split(".").at(-1);
   if (!encodedOrigin) return appUrl!;
   try {
     const origin = Buffer.from(encodedOrigin, "base64url").toString("utf8");
     const parsed = new URL(origin);
-    const configured = new URL(appUrl!);
     const allowedVercelOrigin = parsed.protocol === "https:" &&
       (parsed.hostname === "metroschedule.vercel.app" ||
         (parsed.hostname.startsWith("metroschedule-") && parsed.hostname.endsWith(".vercel.app")));
     return parsed.origin === origin &&
-      (parsed.origin === configured.origin || allowedVercelOrigin)
+      (allowedAppOrigins.has(parsed.origin) || allowedVercelOrigin)
       ? parsed.origin
-      : configured.origin;
+      : appUrl!;
   } catch {
     return appUrl!;
   }
