@@ -23,6 +23,7 @@ const geminiKey = process.env.GEMINI_API_KEY;
 const visionModel = process.env.CLIP_VISION_MODEL ?? "gemini-2.5-flash";
 const maxVisualFrames = Math.max(8, Math.min(36, Number(process.env.CLIP_MAX_VISUAL_FRAMES ?? 24)));
 const pollMs = Math.max(5000, Number(process.env.CLIP_WORKER_POLL_MS ?? 12000));
+const concurrency = Math.max(1, Math.min(3, Math.floor(Number(process.env.CLIP_WORKER_CONCURRENCY ?? 1)) || 1));
 const audioChunkSeconds = 480;
 
 if (!supabaseUrl || !serviceKey) {
@@ -268,12 +269,14 @@ async function processJob(job: Job) {
   }
 }
 async function tick() {
-  const {data:jobs,error}=await db.rpc("claim_due_clip_jobs",{p_worker_id:workerId,p_limit:1});
+  const {data:jobs,error}=await db.rpc("claim_due_clip_jobs",{p_worker_id:workerId,p_limit:concurrency});
   if(error)throw error;
-  for(const job of (jobs??[]) as Job[]) await processJob(job);
+  const claimed=(jobs??[]) as Job[];
+  if(claimed.length)console.info("["+service+"] Claimed "+claimed.length+"/"+concurrency+" clip jobs.");
+  await Promise.all(claimed.map(job=>processJob(job)));
 }
 async function main() {
-  console.info("["+service+"] Started as "+workerId+"; polling every "+pollMs+"ms.");
+  console.info("["+service+"] Started as "+workerId+"; concurrency="+concurrency+"; polling every "+pollMs+"ms.");
   while(!stopping){
     try{await tick();}catch(error){console.error("["+service+"] Queue poll failed",error);}
     await new Promise(resolve=>setTimeout(resolve,pollMs));

@@ -17,6 +17,7 @@ const supabaseUrl = process.env.SUPABASE_URL;
 const serviceKey = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
 const workerId = "caption-worker-" + (process.env.HOSTNAME ?? randomBytes(6).toString("hex"));
 const pollMs = Math.max(5000, Number(process.env.CAPTION_WORKER_POLL_MS ?? 12000));
+const concurrency = Math.max(1, Math.min(3, Math.floor(Number(process.env.CAPTION_WORKER_CONCURRENCY ?? 1)) || 1));
 const db = supabaseUrl && serviceKey ? createClient(supabaseUrl, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } }) : null;
 
 type CaptionJob = {
@@ -131,13 +132,23 @@ async function processJob(job: CaptionJob) {
     await rm(workDir,{recursive:true,force:true}).catch(()=>undefined);
   }
 }
+let stopping = false;
+const stop = (signal: string) => { console.info("[caption-worker] Received "+signal+"; stopping."); stopping = true; };
+process.on("SIGINT", () => stop("SIGINT"));
+process.on("SIGTERM", () => stop("SIGTERM"));
 async function main() {
-  console.info("[caption-worker] Started; polling every "+pollMs+"ms.");
-  while(true) {
-    const {data:jobs,error}=await db!.rpc("claim_due_caption_jobs",{p_worker_id:workerId,p_limit:1});
-    if(error)console.error("[caption-worker] Queue poll failed",error);
-    for(const job of (jobs??[]) as CaptionJob[]) await processJob(job);
-    await new Promise(resolve=>setTimeout(resolve,pollMs));
+  console.info("[caption-worker] Started as "+workerId+"; concurrency="+concurrency+"; polling every "+pollMs+"ms.");
+  while(!stopping) {
+    try {
+      const {data:jobs,error}=await db!.rpc("claim_due_caption_jobs",{p_worker_id:workerId,p_limit:concurrency});
+      if(error) throw error;
+      const claimed=(jobs??[]) as CaptionJob[];
+      if(claimed.length)console.info("[caption-worker] Claimed "+claimed.length+"/"+concurrency+" caption jobs.");
+      await Promise.all(claimed.map(job=>processJob(job)));
+    } catch(error) {
+      console.error("[caption-worker] Queue poll failed",error);
+    }
+    if(!stopping) await new Promise(resolve=>setTimeout(resolve,pollMs));
   }
 }
 if (db && ffmpegPath) void main();
