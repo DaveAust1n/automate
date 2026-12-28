@@ -35,6 +35,8 @@ type Job = {
   id: string; user_id: string; source_title: string; source_storage_path: string;
   source_filename: string; source_mime_type: string; source_size_bytes: number;
   attempt_count: number; max_attempts: number;
+  voiceover_storage_path?: string | null;
+  original_audio_volume?: number;
 };
 type TranscriptSegment = { start: number; end: number; text: string };
 type SuggestedClip = { start: number; end: number; title: string; hook: string; reason: string; score: number; caption: string; storagePath?: string };
@@ -233,7 +235,9 @@ async function processJob(job: Job) {
     const probe=await runFfmpeg(["-i",source,"-t","0.1","-f","null","-"]);
     const duration=parseDuration(probe.stderr);
     if(!duration||duration<15)throw new Error("Could not read the video duration or the video is too short.");
-    let voiceoverPath: string | undefined;\n    if(job.voiceover_storage_path){voiceoverPath=path.join(workDir,"voiceover-audio");await downloadVoiceover(job,voiceoverPath);}\n    const segments=voiceoverPath?await transcribeAudioFile(voiceoverPath,workDir):await transcribeVideo(source,workDir);
+    let voiceoverPath: string | undefined;
+    if(job.voiceover_storage_path){voiceoverPath=path.join(workDir,"voiceover-audio");await downloadVoiceover(job,voiceoverPath);}
+    const segments=voiceoverPath?await transcribeAudioFile(voiceoverPath,workDir):await transcribeVideo(source,workDir);
     const transcript=segments.map(s=>"["+s.start.toFixed(1)+"-"+s.end.toFixed(1)+"] "+s.text).join("\n").slice(0,250000);
     let visual: { context: string; status: string; framesAnalysed: number; framePaths: string[] } = { context: "", status: "unavailable", framesAnalysed: 0, framePaths: [] };
     try {
