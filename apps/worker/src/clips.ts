@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { analyseCaptionStyleFromFrames, buildAssSubtitles, type CaptionStyle } from "./captions.js";
+import { transcribeAudioWithFallback } from "./ai-providers.js";
 import { randomBytes } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -69,22 +70,8 @@ function makeSrt(segments: TranscriptSegment[], clip: SuggestedClip) {
   }).join("\n");
 }
 async function transcribe(audioPath: string, offset: number): Promise<TranscriptSegment[]> {
-  const audio = await readFile(audioPath);
-  const form = new FormData();
-  form.set("file", new Blob([new Uint8Array(audio)]), path.basename(audioPath));
-  form.set("model", transcriptionModel);
-  form.set("response_format", "verbose_json");
-  form.append("timestamp_granularities[]", "segment");
-  const response = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
-    method: "POST", headers: { Authorization: "Bearer " + groqKey }, body: form,
-    signal: AbortSignal.timeout(180000),
-  });
-  const body = await response.json().catch(() => ({})) as any;
-  if (!response.ok) throw new Error(body.error?.message ?? "Speech transcription failed (HTTP "+response.status+").");
-  const segments = Array.isArray(body.segments) ? body.segments : [];
-  if (segments.length) return segments.map((s:any)=>({start:offset+Number(s.start??0),end:offset+Number(s.end??s.start??0),text:String(s.text??"").trim()})).filter((segment: { start: number; end: number; text: string }) => segment.text);
-  if (body.text) return [{start:offset,end:offset+audioChunkSeconds,text:String(body.text)}];
-  return [];
+  const result=await transcribeAudioWithFallback(audioPath,offset);
+  return result.segments;
 }
 async function transcribeVideo(source: string, workDir: string) {
   const audioPattern = path.join(workDir,"audio-%03d.mp3");
@@ -295,7 +282,7 @@ async function main() {
 const stop=(signal:string)=>{console.info("["+service+"] Received "+signal+"; stopping.");stopping=true;};
 process.on("SIGINT",()=>stop("SIGINT"));
 process.on("SIGTERM",()=>stop("SIGTERM"));
-if (!groqKey || !ffmpegPath) {
+if ((!groqKey && !process.env.OPENAI_API_KEY) || !ffmpegPath) {
   console.warn("["+service+"] Clip processing is disabled until GROQ_API_KEY and the FFmpeg binary are configured.");
 } else {
   void main();
