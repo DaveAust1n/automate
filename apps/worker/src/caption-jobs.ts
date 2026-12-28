@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { analyseCaptionStyleFromFrames, buildAssSubtitles, type TranscriptSegment } from "./captions.js";
+import { transcribeAudioWithFallback } from "./ai-providers.js";
 import { randomBytes } from "node:crypto";
 import { mkdtemp, readFile, readdir, rm, writeFile, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -11,8 +12,6 @@ const require = createRequire(import.meta.url);
 const ffmpegPath = require("ffmpeg-static") as string | null;
 const supabaseUrl = process.env.SUPABASE_URL;
 const serviceKey = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
-const groqKey = process.env.GROQ_API_KEY;
-const transcriptionModel = process.env.GROQ_TRANSCRIPTION_MODEL ?? "whisper-large-v3-turbo";
 const workerId = "caption-worker-" + (process.env.HOSTNAME ?? randomBytes(6).toString("hex"));
 const pollMs = Math.max(5000, Number(process.env.CAPTION_WORKER_POLL_MS ?? 12000));
 const db = supabaseUrl && serviceKey ? createClient(supabaseUrl, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } }) : null;
@@ -45,31 +44,16 @@ async function download(pathname: string, destination: string) {
   await writeFile(destination, bytes);
 }
 async function transcribe(audioPath: string, workDir: string): Promise<TranscriptSegment[]> {
-  if (!groqKey) throw new Error("GROQ_API_KEY is required for speech transcription.");
   const pattern = path.join(workDir, "speech-%03d.mp3");
   await ffmpeg(["-y","-i",audioPath,"-vn","-ac","1","-ar","16000","-c:a","libmp3lame","-b:a","48k","-f","segment","-segment_time","420","-reset_timestamps","1",pattern]);
-  const files = (await readdir(workDir)).filter(name => /^speech-\d{3}\.mp3$/.test(name)).sort();
-  if (!files.length) throw new Error("No usable speech audio was found.");
-  const all: TranscriptSegment[] = [];
-  for (let i=0;i<files.length;i++) {
-    const filename = path.join(workDir,files[i]!);
-    const bytes = await readFile(filename);
-    const form = new FormData();
-    form.set("file",new Blob([new Uint8Array(bytes)]),files[i]!);
-    form.set("model",transcriptionModel);
-    form.set("response_format","verbose_json");
-    form.append("timestamp_granularities[]","segment");
-    const response = await fetch("https://api.groq.com/openai/v1/audio/transcriptions",{
-      method:"POST",headers:{Authorization:"Bearer "+groqKey},body:form,signal:AbortSignal.timeout(120000),
-    });
-    const body = await response.json().catch(()=>({})) as {segments?:Array<{start:number;end:number;text:string}>;text?:string;error?:{message?:string}};
-    if (!response.ok) throw new Error("Speech transcription failed (HTTP "+response.status+"): "+String(body.error?.message??"Unknown error").slice(0,250));
-    const offset=i*420;
-    if (Array.isArray(body.segments)) {
-      all.push(...body.segments.map(s=>({start:offset+Number(s.start),end:offset+Number(s.end),text:String(s.text??"").trim()})).filter(s=>s.text&&s.end>s.start));
-    } else if (body.text?.trim()) all.push({start:offset,end:offset+420,text:body.text.trim()});
+  const files=(await readdir(workDir)).filter(name=>/^speech-\d{3}\.mp3$/.test(name)).sort();
+  if(!files.length)throw new Error("No usable speech audio was found.");
+  const all:TranscriptSegment[]=[];
+  for(let i=0;i<files.length;i++){
+    const result=await transcribeAudioWithFallback(path.join(workDir,files[i]!),i*420);
+    all.push(...result.segments);
   }
-  if (!all.length) throw new Error("No speech was detected in the selected audio track.");
+  if(!all.length)throw new Error("No speech was detected in the selected audio track.");
   return all;
 }
 async function analyseFrames(source: string, workDir: string, duration: number) {
