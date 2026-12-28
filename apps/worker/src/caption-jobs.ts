@@ -71,6 +71,8 @@ async function processJob(job: CaptionJob) {
     await download(job.source_storage_path,source);
     const probe=await ffmpeg(["-i",source,"-t","0.1","-f","null","-"]);
     const duration=durationFrom(probe.stderr);
+    const dimensions=probe.stderr.match(/Video:.*?(\\d{2,5})x(\\d{2,5})/s);
+    const resolution=dimensions?{width:Number(dimensions[1]),height:Number(dimensions[2])}:{width:1080,height:1920};
     if (!duration || duration<1) throw new Error("Could not read the uploaded video's duration.");
     const audioPath=job.audio_mode==="voiceover" ? path.join(workDir,"voiceover-audio") : source;
     if (job.audio_mode==="voiceover") {
@@ -84,7 +86,7 @@ async function processJob(job: CaptionJob) {
       return [] as string[];
     });
     const style=await analyseCaptionStyleFromFrames(frames);
-    const ass=buildAssSubtitles(segments,style);
+    const ass=buildAssSubtitles(segments,style,0,Number.POSITIVE_INFINITY,resolution);
     const assPath=path.join(workDir,"captions.ass");
     await writeFile(assPath,ass.content,"utf8");
     const output=path.join(workDir,"captioned-video.mp4");
