@@ -17,7 +17,7 @@ const supabaseUrl = process.env.SUPABASE_URL;
 const serviceKey = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
 const workerId = "caption-worker-" + (process.env.HOSTNAME ?? randomBytes(6).toString("hex"));
 const pollMs = Math.max(5000, Number(process.env.CAPTION_WORKER_POLL_MS ?? 12000));
-const concurrency = Math.max(1, Math.min(8, Math.floor(Number(process.env.CAPTION_WORKER_CONCURRENCY ?? 1)) || 1));
+const concurrency = Math.max(1, Math.min(3, Math.floor(Number(process.env.CAPTION_WORKER_CONCURRENCY ?? 1)) || 1));
 const db = supabaseUrl && serviceKey ? createClient(supabaseUrl, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } }) : null;
 
 type CaptionJob = {
