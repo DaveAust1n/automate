@@ -18,7 +18,7 @@ export default function CaptionStudio({session}:{session:Session}) {
   const [recording,setRecording]=useState(false);
   const [voiceover,setVoiceover]=useState<Blob|null>(null);
   const [voiceUrl,setVoiceUrl]=useState("");
-  const [elapsed,setElapsed]=useState(0);
+  const [elapsed,setElapsed]=useState(0);\n  const [sourcePreviewUrl,setSourcePreviewUrl]=useState("");
   const [job,setJob]=useState<CaptionJob|null>(null);
   const [history,setHistory]=useState<CaptionJob[]>([]);
   const [segments,setSegments]=useState<Segment[]>([]);
@@ -132,7 +132,7 @@ export default function CaptionStudio({session}:{session:Session}) {
         <form onSubmit={e=>void createProject(e)}>
           <label className="caption-field">Project name<input value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. Podcast episode 12"/></label>
           <label className="caption-upload"><Upload size={25}/><b>{file?.name??"Select a video file"}</b><small>{file?(file.size/1024/1024).toFixed(1)+" MB":"MP4, MOV, WebM and other supported formats · Max 2 GB"}</small><input type="file" accept="video/*" onChange={e=>setFile(e.target.files?.[0]??null)}/></label>
-          {file&&<video className="caption-source-preview" controls src={sourcePreview.current=URL.createObjectURL(file)}/>}
+          {file&&<video className="caption-source-preview" controls src={sourcePreviewUrl}/>}
           <div className="caption-heading"><span>02</span><div><h3>Choose the audio source</h3><p>Captions are generated from only the selected audio track.</p></div></div>
           <div className="caption-mode">
             <button type="button" className={mode==="original"?"active":""} onClick={()=>setMode("original")}><AudioLines size={16}/> Original video audio</button>
