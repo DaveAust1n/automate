@@ -98,6 +98,16 @@ async function transcribeVideo(source: string, workDir: string) {
   return all;
 }
 
+async function transcribeAudioFile(audioPath: string, workDir: string) {
+  const audioPattern = path.join(workDir,"voiceover-%03d.mp3");
+  await runFfmpeg(["-y","-i",audioPath,"-vn","-ac","1","-ar","16000","-c:a","libmp3lame","-b:a","48k","-f","segment","-segment_time",String(audioChunkSeconds),"-reset_timestamps","1",audioPattern]);
+  const files=(await readdir(workDir)).filter(name=>/^voiceover-\d{3}\.mp3$/.test(name)).sort();
+  if(!files.length)throw new Error("No voice-over audio could be extracted.");
+  const all:TranscriptSegment[]=[];
+  for(let i=0;i<files.length;i++)all.push(...await transcribe(path.join(workDir,files[i]!),i*audioChunkSeconds));
+  if(!all.length)throw new Error("No speech was detected in the voice-over recording.");
+  return all;
+}
 async function analyseVisualFrames(source: string, workDir: string, duration: number) {
   const frameDir = path.join(workDir, "visual-frames");
   await mkdir(frameDir, { recursive: true });
@@ -169,6 +179,14 @@ async function downloadSource(job: Job, destination: string) {
   if(!response.ok||!response.body)throw new Error("Could not download the source video (HTTP "+response.status+").");
   await pipeline(Readable.fromWeb(response.body as any),createWriteStream(destination));
 }
+async function downloadVoiceover(job: Job, destination: string) {
+  if (!job.voiceover_storage_path) throw new Error("The Clip Studio voice-over file is missing.");
+  const {data:signed,error}=await db.storage.from("clip-sources").createSignedUrl(job.voiceover_storage_path,1800);
+  if(error||!signed?.signedUrl)throw new Error("Could not securely access the voice-over recording.");
+  const response=await fetch(signed.signedUrl);
+  if(!response.ok||!response.body)throw new Error("Could not download the voice-over recording (HTTP "+response.status+").");
+  await pipeline(Readable.fromWeb(response.body as any),createWriteStream(destination));
+}
 async function requestClipAnalysis(transcript: string, visualContext: string, durationSeconds: number, title: string, userId: string) {
   const response=await fetch(apiPublicUrl+"/internal/clips/analyse",{
     method:"POST",
@@ -180,18 +198,30 @@ async function requestClipAnalysis(transcript: string, visualContext: string, du
   if(!response.ok)throw new Error(body.error??"AI could not select clip moments.");
   return {summary:body.summary??"",clips:Array.isArray(body.clips)?body.clips:[]};
 }
-async function renderClip(source: string, workDir: string, clip: SuggestedClip, segments: TranscriptSegment[], index: number, captionStyle: CaptionStyle) {
+async function renderClip(source: string, workDir: string, clip: SuggestedClip, segments: TranscriptSegment[], index: number, captionStyle: CaptionStyle, voiceoverPath?: string, originalAudioVolume = 20) {
   const output=path.join(workDir,"clip-"+String(index+1).padStart(2,"0")+".mp4");
   const ass=path.join(workDir,"clip-"+String(index+1).padStart(2,"0")+".ass");
   const subtitleTrack=buildAssSubtitles(segments,captionStyle,clip.start,clip.end);
   await writeFile(ass,subtitleTrack.content,"utf8");
   const duration=clip.end-clip.start;
   const videoFilter="scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,subtitles="+ass.replace(/\\/g,"/");
-  try {
-    await runFfmpeg(["-y","-ss",String(clip.start),"-i",source,"-t",String(duration),"-vf",videoFilter,"-c:v","libx264","-preset","veryfast","-crf","23","-c:a","aac","-b:a","128k","-movflags","+faststart",output]);
-  } catch {
-    const fallback="scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920";
-    await runFfmpeg(["-y","-ss",String(clip.start),"-i",source,"-t",String(duration),"-vf",fallback,"-c:v","libx264","-preset","veryfast","-crf","23","-c:a","aac","-b:a","128k","-movflags","+faststart",output]);
+  if (voiceoverPath) {
+    const volume=Math.max(0,Math.min(100,Number(originalAudioVolume??20)))/100;
+    const args=["-y","-ss",String(clip.start),"-i",source,"-ss",String(clip.start),"-i",voiceoverPath,"-t",String(duration),"-vf",videoFilter];
+    if(volume>0)args.push("-filter_complex","[0:a]volume="+volume+"[original];[1:a]volume=1[voice];[original][voice]amix=inputs=2:duration=first:dropout_transition=2[aout]","-map","0:v:0","-map","[aout]");
+    else args.push("-map","0:v:0","-map","1:a:0");
+    args.push("-c:v","libx264","-preset","veryfast","-crf","23","-c:a","aac","-b:a","128k","-movflags","+faststart",output);
+    try { await runFfmpeg(args); }
+    catch {
+      const fallback=["-y","-ss",String(clip.start),"-i",source,"-ss",String(clip.start),"-i",voiceoverPath,"-t",String(duration),"-vf",videoFilter,"-map","0:v:0","-map","1:a:0","-c:v","libx264","-preset","veryfast","-crf","23","-c:a","aac","-b:a","128k","-movflags","+faststart",output];
+      await runFfmpeg(fallback);
+    }
+  } else {
+    try { await runFfmpeg(["-y","-ss",String(clip.start),"-i",source,"-t",String(duration),"-vf",videoFilter,"-c:v","libx264","-preset","veryfast","-crf","23","-c:a","aac","-b:a","128k","-movflags","+faststart",output]); }
+    catch {
+      const fallback="scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920";
+      await runFfmpeg(["-y","-ss",String(clip.start),"-i",source,"-t",String(duration),"-vf",fallback,"-c:v","libx264","-preset","veryfast","-crf","23","-c:a","aac","-b:a","128k","-movflags","+faststart",output]);
+    }
   }
   return output;
 }
@@ -203,7 +233,7 @@ async function processJob(job: Job) {
     const probe=await runFfmpeg(["-i",source,"-t","0.1","-f","null","-"]);
     const duration=parseDuration(probe.stderr);
     if(!duration||duration<15)throw new Error("Could not read the video duration or the video is too short.");
-    const segments=await transcribeVideo(source,workDir);
+    let voiceoverPath: string | undefined;\n    if(job.voiceover_storage_path){voiceoverPath=path.join(workDir,"voiceover-audio");await downloadVoiceover(job,voiceoverPath);}\n    const segments=voiceoverPath?await transcribeAudioFile(voiceoverPath,workDir):await transcribeVideo(source,workDir);
     const transcript=segments.map(s=>"["+s.start.toFixed(1)+"-"+s.end.toFixed(1)+"] "+s.text).join("\n").slice(0,250000);
     let visual: { context: string; status: string; framesAnalysed: number; framePaths: string[] } = { context: "", status: "unavailable", framesAnalysed: 0, framePaths: [] };
     try {
@@ -218,7 +248,7 @@ async function processJob(job: Job) {
     let captionCueCount=0;
     for(let i=0;i<analysis.clips.length;i++){
       const clip=analysis.clips[i]!;
-      const output=await renderClip(source,workDir,clip,segments,i,captionStyle);
+      const output=await renderClip(source,workDir,clip,segments,i,captionStyle,voiceoverPath,job.original_audio_volume??20);
       captionCueCount+=buildAssSubtitles(segments,captionStyle,clip.start,clip.end).cueCount;
       const storagePath=job.user_id+"/"+job.id+"/clip-"+String(i+1).padStart(2,"0")+".mp4";
       const bytes=await readFile(output);
