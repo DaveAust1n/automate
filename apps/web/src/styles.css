@@ -667,6 +667,59 @@ button:disabled{opacity:.55;cursor:wait}
   html{scroll-behavior:auto}
 }
 
+/* ============================================================
+   Product tour
+   ============================================================ */
+.ms-tour-backdrop{position:fixed;inset:0;z-index:90;background:rgba(9,14,26,.45);animation:ms-fade .25s var(--ms-ease)}
+:root[data-theme="dark"] .ms-tour-backdrop{background:rgba(0,0,0,.6)}
+.ms-tour-spot{position:fixed;z-index:91;border-radius:12px;box-shadow:0 0 0 4px var(--ms-accent),0 0 0 9999px rgba(9,14,26,.45);pointer-events:none;transition:all .3s var(--ms-ease)}
+:root[data-theme="dark"] .ms-tour-spot{box-shadow:0 0 0 4px var(--ms-accent),0 0 0 9999px rgba(0,0,0,.6)}
+.ms-tour-card{position:fixed;z-index:92;background:var(--ms-surface);border:1px solid var(--ms-border);border-radius:var(--ms-radius-lg);padding:20px 22px;box-shadow:var(--ms-shadow-lg);animation:ms-fade-up .3s var(--ms-ease)}
+.ms-tour-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.ms-tour-count{font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--ms-accent);background:var(--ms-accent-soft);padding:5px 10px;border-radius:999px}
+.ms-tour-close{width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:var(--ms-muted);display:grid;place-items:center;transition:background .15s,color .15s}
+.ms-tour-close:hover{background:var(--ms-surface-2);color:var(--ms-text)}
+.ms-tour-card h3{font-size:17px;margin:0 0 7px;letter-spacing:-.02em}
+.ms-tour-card p{font-size:13px;line-height:1.65;color:var(--ms-muted);margin:0 0 16px}
+.ms-tour-bar{height:4px;border-radius:4px;background:var(--ms-surface-3);overflow:hidden;margin-bottom:16px}
+.ms-tour-bar span{display:block;height:100%;border-radius:4px;background:var(--ms-accent);transition:width .3s var(--ms-ease)}
+.ms-tour-actions{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.ms-tour-skip{border:0;background:transparent;color:var(--ms-faint);font-size:12px;font-weight:600;padding:8px 10px;border-radius:var(--ms-radius-sm);transition:color .15s,background .15s}
+.ms-tour-skip:hover{color:var(--ms-text);background:var(--ms-surface-2)}
+.ms-tour-nav{display:flex;gap:9px}
+.ms-tour-back{display:inline-flex;align-items:center;gap:6px;padding:10px 14px;border:1px solid var(--ms-border-strong);border-radius:var(--ms-radius-sm);background:var(--ms-surface);color:var(--ms-text-soft);font-size:12px;font-weight:600;transition:border-color .15s,color .15s}
+.ms-tour-back:hover:not(:disabled){border-color:var(--ms-accent);color:var(--ms-accent)}
+.ms-tour-back:disabled{opacity:.4;cursor:default}
+@media(max-width:560px){
+  .ms-tour-card{left:12px!important;right:12px!important;top:auto!important;bottom:12px!important;width:auto!important;transform:none!important}
+  .ms-tour-spot{display:none}
+}
+
+/* ============================================================
+   Loading skeleton
+   ============================================================ */
+@keyframes ms-shimmer{to{background-position:200% 0}}
+.ms-loading{padding:56px 24px;display:grid;gap:14px;max-width:820px;margin:0 auto}
+.ms-loading::before{content:"";width:180px;height:16px;border-radius:6px}
+.ms-loading::after{content:"";width:100%;height:110px;border-radius:var(--ms-radius-lg)}
+.ms-loading::before,.ms-loading::after{
+  background:linear-gradient(90deg,var(--ms-surface-2) 25%,var(--ms-surface-3) 45%,var(--ms-surface-2) 65%);
+  background-size:200% 100%;animation:ms-shimmer 1.4s linear infinite;
+}
+.ms-loading{font-size:0}
+
+/* ---------- Entrance animations ---------- */
+.ms-panel,.ms-stat,.ms-connect{animation:ms-fade-up .4s var(--ms-ease) both}
+.ms-stats-grid>*:nth-child(2){animation-delay:.05s}
+.ms-stats-grid>*:nth-child(3){animation-delay:.1s}
+.ms-stats-grid>*:nth-child(4){animation-delay:.15s}
+
+/* ---------- Menu / dropdown transitions ---------- */
+@media(max-width:720px){
+  .ms-marketing-nav nav{display:flex;transform:translateY(-6px);opacity:0;pointer-events:none;visibility:hidden;transition:opacity .2s var(--ms-ease),transform .2s var(--ms-ease),visibility .2s}
+  .ms-marketing-nav nav.open{display:flex;transform:none;opacity:1;pointer-events:auto;visibility:visible}
+}
+
 /* ---------- Legacy compatibility ---------- */
 .ai-heading-actions{display:flex;align-items:center;gap:8px}
 .ms-brand{color:var(--ms-text)}
