@@ -78,7 +78,7 @@ export default function AiStudio({ session }: { session: Session }) {
         const result = await response.json().catch(() => ({})) as { job?: { id: string; title: string; scheduled_for: string; status: string }; error?: string };
         if (!response.ok || !result.job) throw new Error(result.error ?? "The video could not be added to the publishing queue.");
         setPendingSchedule(null);
-        setTurns([...next, { role: "assistant", content: "## Video added to the publishing queue\\n\\n**Title:** " + result.job.title + "\\n\\n**Scheduled for:** " + new Date(result.job.scheduled_for).toLocaleString("en-NG", { timeZone: "Africa/Lagos" }) + "\\n\\n**Job ID:** " + result.job.id + "\\n\\nThe upload is queued as private. MetroSchedule will process it ahead of the scheduled time." }]);
+        setTurns([...next, { role: "assistant", content: "## Video added to the publishing queue\n\n**Title:** " + result.job.title + "\n\n**Scheduled for:** " + new Date(result.job.scheduled_for).toLocaleString("en-NG", { timeZone: "Africa/Lagos" }) + "\n\n**Job ID:** " + result.job.id + "\n\nThe upload is queued as private. MetroSchedule will process it ahead of the scheduled time." }]);
         return;
       }
       if (pendingSchedule && /^(cancel|cancel schedule|no)$/i.test(message.trim())) {
@@ -94,7 +94,7 @@ export default function AiStudio({ session }: { session: Session }) {
 
       if (actionKind) {
         if (!attachedVideo) {
-          setTurns([...next, { role: "assistant", content: "## Video needed\\n\\nAttach the original video file using **Attach video** below, then repeat your instruction. I need the source file before I can create a real job." }]);
+          setTurns([...next, { role: "assistant", content: "## Video needed\n\nAttach the original video file using **Attach video** below, then repeat your instruction. I need the source file before I can create a real job." }]);
           return;
         }
         if (!supabaseUrl || !publishableKey) throw new Error("Secure video storage is not configured.");
@@ -103,12 +103,12 @@ export default function AiStudio({ session }: { session: Session }) {
         }
         const scheduleMatch = message.match(/\b(20\\d{2}-\\d{2}-\\d{2})[ T](\\d{1,2}:\\d{2})\b/);
         if (actionKind === "schedule" && !scheduleMatch) {
-          setTurns([...next, { role: "assistant", content: "## Scheduling details needed\\n\\nProvide the exact date and time in this format: **2027-01-05 14:30**. I will use your account timezone (Africa/Lagos by default) and keep the video private when it is uploaded to the publishing queue." }]);
+          setTurns([...next, { role: "assistant", content: "## Scheduling details needed\n\nProvide the exact date and time in this format: **2027-01-05 14:30**. I will use your account timezone (Africa/Lagos by default) and keep the video private when it is uploaded to the publishing queue." }]);
           return;
         }
         const apiRoot = apiUrl;
         const bucket = actionKind === "schedule" ? "youtube-uploads" : actionKind === "caption" ? "caption-sources" : "clip-sources";
-        const mime = attachedVideo.type === "video/matroska" ? "video/x-matroska" : attachedVideo.type;
+        const mime = attachedVideo.type === "video/matroska" ? "video/x-matroska" : attachedVideo.type || "video/mp4";
         const safeName = attachedVideo.name.replace(/[^a-zA-Z0-9._-]/g, "_");
         const storagePath = session.user.id + "/" + crypto.randomUUID() + "-" + safeName;
         setUploadingVideo(true);
@@ -146,14 +146,14 @@ export default function AiStudio({ session }: { session: Session }) {
           setPendingSchedule({ title, scheduledFor: scheduledFor.toISOString(), timezone: "Africa/Lagos", storagePath, filename: attachedVideo.name, mimeType: mime, sizeBytes: attachedVideo.size });
           setAttachedVideo(null);
           if (fileInputRef.current) fileInputRef.current.value = "";
-          setTurns([...next, { role: "assistant", content: "## Confirm video schedule\\n\\n**Video:** " + title + "\\n\\n**Date and time:** " + scheduledFor.toLocaleString("en-NG", { timeZone: "Africa/Lagos" }) + " (Africa/Lagos)\\n\\nThe video has been uploaded to private storage but has **not** been queued yet. Confirm below to add it to your publishing schedule." }]);
+          setTurns([...next, { role: "assistant", content: "## Confirm video schedule\n\n**Video:** " + title + "\n\n**Date and time:** " + scheduledFor.toLocaleString("en-NG", { timeZone: "Africa/Lagos" }) + " (Africa/Lagos)\n\nThe video has been uploaded to private storage but has **not** been queued yet. Confirm below to add it to your publishing schedule." }]);
           return;
         }
         const action = await actionResponse.json().catch(() => ({})) as { job?: { id: string; title?: string; source_title?: string; status: string; scheduled_for?: string }; error?: string };
         if (!actionResponse.ok || !action.job) throw new Error(action.error ?? "The video action could not be started.");
         const label = actionKind === "caption" ? "Caption Studio job" : actionKind === "clip" ? "Clip Studio job" : "Publishing schedule";
         const detail = actionKind === "schedule" ? "**Scheduled for:** " + new Date(action.job.scheduled_for ?? "").toLocaleString("en-NG", { timeZone: "Africa/Lagos" }) : "**Status:** " + action.job.status;
-        setTurns([...next, { role: "assistant", content: "## " + label + " created\\n\\n**Video:** " + (action.job.title ?? action.job.source_title ?? attachedVideo.name) + "\\n\\n**Job ID:** " + action.job.id + "\\n\\n" + detail + "\\n\\nThe operation was accepted by MetroSchedule. You can track its progress in the relevant workspace." }]);
+        setTurns([...next, { role: "assistant", content: "## " + label + " created\n\n**Video:** " + (action.job.title ?? action.job.source_title ?? attachedVideo.name) + "\n\n**Job ID:** " + action.job.id + "\n\n" + detail + "\n\nThe operation was accepted by MetroSchedule. You can track its progress in the relevant workspace." }]);
         setAttachedVideo(null);
         if (fileInputRef.current) fileInputRef.current.value = "";
         return;
