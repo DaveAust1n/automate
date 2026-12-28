@@ -157,7 +157,7 @@ export function buildAssSubtitles(segments: TranscriptSegment[], styleInput: Cap
         const tag = highlight ? (style.animation === "pop" ? "\\kf" : "\\k") : "\\k";
         return "{" + tag + Math.max(1, Math.round(wordDuration * 100)) + "}" + escaped;
       }).join(" ");
-      const text = style.animation === "pop" ? "{\\fscx100\\fscy100}" + karaoke : karaoke;
+      const text = style.animation === "pop" ? "{\\fscx75\\fscy75\\t(0,120,\\fscx100\\fscy100)}" + karaoke : karaoke;
       lines.push("Dialogue: 0," + assTime(groupStart) + "," + assTime(Math.max(groupStart + 0.08, groupEnd)) + ",Adaptive,,0,0,0,," + text);
       consumed += group.length;
       count++;
