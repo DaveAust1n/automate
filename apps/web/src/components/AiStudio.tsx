@@ -62,6 +62,57 @@ export default function AiStudio({ session }: { session: Session }) {
     try {
       const apiUrl = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "");
       if (!apiUrl) throw new Error("The AI API URL is not configured. Check the frontend VITE_API_URL setting.");
+      const syncIntent = /\\b(sync|refresh|import)\\b.{0,45}\\b(youtube|channel|videos?)\\b|\\b(sync|refresh)\\s+(my\\s+)?(youtube|channel)\\b/i.test(message);
+      const analysisIntent = requestMode === "channel" &&
+        /\\b(analy[sz]e|review|audit|check|summari[sz]e)\\b.{0,55}\\b(channel|performance|analytics|stats|growth)\\b|\\b(channel|performance|analytics)\\b.{0,35}\\b(analy[sz]e|review|audit)\\b/i.test(message);
+
+      // These are real authenticated operations, not AI-generated claims.
+      if (syncIntent) {
+        const actionResponse = await fetch(`${apiUrl}/youtube/sync`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${session.access_token}` },
+        });
+        const action = await actionResponse.json().catch(() => ({})) as {
+          success?: boolean; channel?: string; videosImported?: number; analyticsDaysSynced?: number;
+          analyticsStatus?: string; error?: string;
+        };
+        if (!actionResponse.ok || !action.success) {
+          throw new Error(action.error ?? "Could not sync your YouTube channel.");
+        }
+        const answer = `## YouTube channel synced
+
+**Channel:** ${action.channel ?? "Connected channel"}
+
+**Videos imported:** ${action.videosImported ?? 0}
+
+**Analytics days synced:** ${action.analyticsDaysSynced ?? 0}
+
+**Analytics status:** ${action.analyticsStatus === "synced" ? "Updated" : action.analyticsStatus === "error" ? "Video library synced, but analytics could not be updated." : "No new analytics rows were returned."}
+
+Your channel library and available data have been refreshed.`;
+        setTurns([...next, { role: "assistant", content: answer }]);
+        return;
+      }
+
+      if (analysisIntent) {
+        const daysMatch = message.match(/\\b(7|28|90|365)\\s*days?\\b/i);
+        const days = daysMatch ? Number(daysMatch[1]) : 28;
+        const actionResponse = await fetch(`${apiUrl}/youtube/analysis`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${session.access_token}`,
+          },
+          body: JSON.stringify({ days }),
+        });
+        const action = await actionResponse.json().catch(() => ({})) as { analysis?: string; error?: string };
+        if (!actionResponse.ok || !action.analysis) {
+          throw new Error(action.error ?? "Could not analyse your YouTube channel.");
+        }
+        setTurns([...next, { role: "assistant", content: action.analysis }]);
+        return;
+      }
+
       const response = await fetch(`${apiUrl}/ai/chat`, {
         method: "POST",
         headers: {
