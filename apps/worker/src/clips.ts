@@ -99,10 +99,6 @@ async function transcribeVideo(source: string, workDir: string) {
 }
 
 async function analyseVisualFrames(source: string, workDir: string, duration: number) {
-  if (!geminiKey) {
-    console.warn("[" + service + "] Visual analysis skipped: GEMINI_API_KEY is not configured.");
-    return { context: "", status: "unavailable" as const, framesAnalysed: 0, framePaths: [] as string[] };
-  }
   const frameDir = path.join(workDir, "visual-frames");
   await mkdir(frameDir, { recursive: true });
   const interval = Math.max(15, Math.ceil(duration / maxVisualFrames));
@@ -113,6 +109,11 @@ async function analyseVisualFrames(source: string, workDir: string, duration: nu
   ]);
   const files = (await readdir(frameDir)).filter(name => /^frame-(\d{3})\.jpg$/.test(name)).sort();
   if (!files.length) return { context: "", status: "no_frames" as const, framesAnalysed: 0, framePaths: [] as string[] };
+  const framePaths = files.map(file => path.join(frameDir, file));
+  if (!geminiKey) {
+    console.info("[" + service + "] Gemini visual descriptions skipped; frames remain available to configured caption vision providers.");
+    return { context: "", status: "unavailable" as const, framesAnalysed: files.length, framePaths };
+  }
   const observations: string[] = [];
   for (let offset = 0; offset < files.length; offset += 5) {
     const batch = files.slice(offset, offset + 5);
@@ -157,7 +158,7 @@ async function analyseVisualFrames(source: string, workDir: string, duration: nu
     context: observations.join("\n").slice(0, 22000),
     status: observations.length ? "complete" as const : "no_observations" as const,
     framesAnalysed: files.length,
-    framePaths: files.map(file => path.join(frameDir, file)),
+    framePaths,
   };
 }
 
