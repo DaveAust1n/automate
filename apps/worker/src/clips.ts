@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { analyseCaptionStyleFromFrames, buildAssSubtitles, DEFAULT_CAPTION_STYLE, type CaptionStyle } from "./captions.js";
 import { randomBytes } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -100,7 +101,7 @@ async function transcribeVideo(source: string, workDir: string) {
 async function analyseVisualFrames(source: string, workDir: string, duration: number) {
   if (!geminiKey) {
     console.warn("[" + service + "] Visual analysis skipped: GEMINI_API_KEY is not configured.");
-    return { context: "", status: "unavailable" as const, framesAnalysed: 0 };
+    return { context: "", status: "unavailable" as const, framesAnalysed: 0, framePaths: [] as string[] };
   }
   const frameDir = path.join(workDir, "visual-frames");
   await mkdir(frameDir, { recursive: true });
@@ -111,7 +112,7 @@ async function analyseVisualFrames(source: string, workDir: string, duration: nu
     "-q:v", "5", "-frames:v", String(maxVisualFrames), pattern,
   ]);
   const files = (await readdir(frameDir)).filter(name => /^frame-(\d{3})\.jpg$/.test(name)).sort();
-  if (!files.length) return { context: "", status: "no_frames" as const, framesAnalysed: 0 };
+  if (!files.length) return { context: "", status: "no_frames" as const, framesAnalysed: 0, framePaths: [] as string[] };
   const observations: string[] = [];
   for (let offset = 0; offset < files.length; offset += 5) {
     const batch = files.slice(offset, offset + 5);
@@ -207,12 +208,12 @@ async function processJob(job: Job) {
     } catch (error) {
       console.warn("[" + service + "] Visual analysis unavailable; continuing with transcript analysis:", error);
     }
-    const analysis=await requestClipAnalysis(transcript,visual.context,duration,job.source_title,job.user_id);
+    const captionStyle=await analyseCaptionStyleFromFrames(visual.framePaths);\n    const analysis=await requestClipAnalysis(transcript,visual.context,duration,job.source_title,job.user_id);
     if(!analysis.clips.length)throw new Error("The AI could not find any suitable standalone clips in this video.");
     const rendered:SuggestedClip[]=[];
     for(let i=0;i<analysis.clips.length;i++){
       const clip=analysis.clips[i]!;
-      const output=await renderClip(source,workDir,clip,segments,i);
+      const output=await renderClip(source,workDir,clip,segments,i,captionStyle);
       const storagePath=job.user_id+"/"+job.id+"/clip-"+String(i+1).padStart(2,"0")+".mp4";
       const bytes=await readFile(output);
       const {error}=await db.storage.from("clip-exports").upload(storagePath,bytes,{contentType:"video/mp4",upsert:true});
@@ -221,7 +222,7 @@ async function processJob(job: Job) {
     }
     const {error}=await db.from("clip_jobs").update({
       status:"completed",transcript,video_duration_seconds:Math.round(duration),
-      summary:analysis.summary,clips:rendered,analysis_metadata:{visual_status:visual.status,visual_frames_analysed:visual.framesAnalysed},completed_at:new Date().toISOString(),
+      summary:analysis.summary,clips:rendered,analysis_metadata:{visual_status:visual.status,visual_frames_analysed:visual.framesAnalysed,caption_style:captionStyle,caption_cues:rendered.length?subtitlesCount(rendered):0},completed_at:new Date().toISOString(),
       worker_lock_id:null,updated_at:new Date().toISOString(),error_message:null,
     }).eq("id",job.id).eq("worker_lock_id",workerId);
     if(error)throw error;
