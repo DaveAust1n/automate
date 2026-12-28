@@ -142,7 +142,9 @@ async function main() {
     try {
       const {data:jobs,error}=await db!.rpc("claim_due_caption_jobs",{p_worker_id:workerId,p_limit:concurrency});
       if(error) throw error;
-      await Promise.all(((jobs??[]) as CaptionJob[]).map(job=>processJob(job)));
+      const claimed=(jobs??[]) as CaptionJob[];
+      if(claimed.length)console.info("[caption-worker] Claimed "+claimed.length+"/"+concurrency+" caption jobs.");
+      await Promise.all(claimed.map(job=>processJob(job)));
     } catch(error) {
       console.error("[caption-worker] Queue poll failed",error);
     }
