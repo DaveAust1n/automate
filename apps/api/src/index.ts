@@ -88,7 +88,7 @@ await app.register(cors, {
   // Reflect the requesting origin; all protected operations still require a
   // valid Supabase bearer token.
   origin: true,
-  methods: ["GET", "POST", "OPTIONS"],
+  methods: ["GET", "POST", "PATCH", "OPTIONS"],
   allowedHeaders: ["Authorization", "Content-Type"],
 });
 
