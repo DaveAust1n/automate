@@ -69,9 +69,9 @@ export default function AiStudio({ session }: { session: Session }) {
     try {
       const apiUrl = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "");
       if (!apiUrl) throw new Error("The AI API URL is not configured. Check the frontend VITE_API_URL setting.");
-      const scheduleIntent = /\\b(schedule|queue|set up|upload)\\b.{0,50}\\b(video|upload|publish)\\b/i.test(message) || /\\b(schedule|queue)\\b/i.test(message);
-      const captionIntent = /\\b(caption|captions|subtitle|subtitles)\\b/i.test(message);
-      const clipIntent = /\\b(clip|clips|shorts|short-form)\\b/i.test(message) && /\\b(make|create|cut|generate|turn|extract|find)\\b/i.test(message);
+      const scheduleIntent = /\b(schedule|queue|set up|upload)\b.{0,50}\b(video|upload|publish)\b/i.test(message) || /\b(schedule|queue)\b/i.test(message);
+      const captionIntent = /\b(caption|captions|subtitle|subtitles)\b/i.test(message);
+      const clipIntent = /\b(clip|clips|shorts|short-form)\b/i.test(message) && /\b(make|create|cut|generate|turn|extract|find)\b/i.test(message);
       const actionKind = scheduleIntent ? "schedule" : captionIntent ? "caption" : clipIntent ? "clip" : null;
 
       if (actionKind) {
@@ -83,7 +83,7 @@ export default function AiStudio({ session }: { session: Session }) {
         if (!attachedVideo.type.startsWith("video/") || attachedVideo.size < 1 || attachedVideo.size > 2 * 1024 * 1024 * 1024) {
           throw new Error("Attach a supported video file up to 2 GB.");
         }
-        const scheduleMatch = message.match(/\\b(20\\d{2}-\\d{2}-\\d{2})[ T](\\d{1,2}:\\d{2})\\b/);
+        const scheduleMatch = message.match(/\b(20\\d{2}-\\d{2}-\\d{2})[ T](\\d{1,2}:\\d{2})\b/);
         if (actionKind === "schedule" && !scheduleMatch) {
           setTurns([...next, { role: "assistant", content: "## Scheduling details needed\\n\\nProvide the exact date and time in this format: **2027-01-05 14:30**. I will use your account timezone (Africa/Lagos by default) and keep the video private when it is uploaded to the publishing queue." }]);
           return;
@@ -122,8 +122,8 @@ export default function AiStudio({ session }: { session: Session }) {
           const [hour, minute] = time.split(":").map(Number);
           if (hour > 23 || minute > 59) throw new Error("Enter a valid 24-hour time, for example 14:30.");
           const scheduledFor = new Date(date + "T" + time + ":00+01:00");
-          const titleMatch = message.match(/\\b(?:titled|title(?:d)?|called)\\s+["“]?([^"”\\n]+)["”]?/i);
-          const title = titleMatch?.[1]?.trim() || attachedVideo.name.replace(/\\.[^.]+$/, "").replace(/[_-]+/g, " ");
+          const titleMatch = message.match(/\b(?:titled|title(?:d)?|called)\s+["“]?([^"”\\n]+)["”]?/i);
+          const title = titleMatch?.[1]?.trim() || attachedVideo.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
           actionResponse = await fetch(apiRoot + "/ai/actions/schedule", {
             method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
             body: JSON.stringify({ title, scheduledFor: scheduledFor.toISOString(), timezone: "Africa/Lagos", storagePath, filename: attachedVideo.name, mimeType: mime, sizeBytes: attachedVideo.size }),
