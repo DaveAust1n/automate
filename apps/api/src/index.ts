@@ -627,6 +627,11 @@ type CreateClipJobBody = {
   sourceMimeType?: string;
   sourceSizeBytes?: number;
   sourceYoutubeVideoId?: string | null;
+  voiceoverStoragePath?: string | null;
+  voiceoverFilename?: string | null;
+  voiceoverMimeType?: string | null;
+  voiceoverSizeBytes?: number | null;
+  originalAudioVolume?: number;
 };
 app.post<{ Body: CreateClipJobBody }>("/clips/jobs", async (request, reply) => {
   try {
@@ -668,7 +673,10 @@ app.post<{ Body: CreateClipJobBody }>("/clips/jobs", async (request, reply) => {
       source_youtube_video_id: body.sourceYoutubeVideoId ?? null,
       source_title: sourceTitle.slice(0, 180), source_storage_path: path,
       source_filename: filename.slice(0, 255), source_mime_type: mime.slice(0, 100),
-      source_size_bytes: size,\n      voiceover_storage_path: voicePath || null, voiceover_filename: voicePath ? String(body.voiceoverFilename ?? "voiceover").slice(0,255) : null,\n      voiceover_mime_type: voicePath ? voiceMime.slice(0,100) : null, voiceover_size_bytes: voicePath ? voiceSize : null,\n      original_audio_volume: Math.max(0,Math.min(100,Math.round(Number(body.originalAudioVolume ?? 20)))), status: "queued",
+      source_size_bytes: size,
+      voiceover_storage_path: voicePath || null, voiceover_filename: voicePath ? String(body.voiceoverFilename ?? "voiceover").slice(0,255) : null,
+      voiceover_mime_type: voicePath ? voiceMime.slice(0,100) : null, voiceover_size_bytes: voicePath ? voiceSize : null,
+      original_audio_volume: Math.max(0,Math.min(100,Math.round(Number(body.originalAudioVolume ?? 20)))), status: "queued",
     }).select("id,user_id,source_type,source_title,status,clips,summary,created_at").single();
     if (error) throw error;
     return reply.code(202).send({ job });
