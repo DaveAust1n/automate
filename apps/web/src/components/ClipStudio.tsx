@@ -56,7 +56,7 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
         setVoiceUrl(old=>{if(old)URL.revokeObjectURL(old);return URL.createObjectURL(blob);});
         media.getTracks().forEach(track=>track.stop());recorderStream.current=null;setRecording(false);
         if(recordingTimer.current)window.clearInterval(recordingTimer.current);recordingTimer.current=null;
-        setNotice("Voice-over saved. MetroSchedule will transcribe this recording instead of the video's original speech.");
+        setNotice("Voice-over saved. BOOMIN will transcribe this recording instead of the video's original speech.");
       };
       instance.start(1000);setRecording(true);setRecordingSeconds(0);
       recordingTimer.current=window.setInterval(()=>setRecordingSeconds(value=>value+1),1000);
@@ -141,7 +141,7 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
       });
       const body=await response.json().catch(()=>({}));
       if(!response.ok||!body.job)throw new Error(body.error??"Could not create the clipping job.");
-      setJob(body.job);setNotice("Video received. MetroSchedule is transcribing it and finding clip-worthy moments.");setUploadProgress(100);setPendingUpload(null);
+      setJob(body.job);setNotice("Video received. BOOMIN is transcribing it and finding clip-worthy moments.");setUploadProgress(100);setPendingUpload(null);
       setFile(null);setTitle("");setVoiceover(null);setVoiceUrl("");
     }catch(e){setError(e instanceof Error?e.message:"Could not start clipping.");}
     finally{setBusy(false);}
@@ -157,7 +157,7 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
       });
       const body=await response.json().catch(()=>({}));
       if(!response.ok||!body.job)throw new Error(body.error??"Could not save your feedback.");
-      setJob(body.job);setNotice(decision==="keep"?"Feedback saved. MetroSchedule will use this preference in future clip selections.":"Feedback saved. MetroSchedule will use this preference in future clip selections.");
+      setJob(body.job);setNotice(decision==="keep"?"Feedback saved. BOOMIN will use this preference in future clip selections.":"Feedback saved. BOOMIN will use this preference in future clip selections.");
       void refreshJobs();
     }catch(e){setError(e instanceof Error?e.message:"Could not save feedback.");}
     finally{setFeedbackBusy(null);}
@@ -168,7 +168,7 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
   return <div className="clip-studio">
     <div className="clip-hero">
       <div className="clip-hero-icon"><Scissors size={22}/></div>
-      <div><span className="clip-kicker">METROSCHEDULE AI · CREATOR TOOLS</span><h2>Clip Studio</h2><p>Find the strongest moments in a long video and turn them into ready-to-review vertical clips.</p></div>
+      <div><span className="clip-kicker">BOOMIN AI · CREATOR TOOLS</span><h2>Clip Studio</h2><p>Find the strongest moments in a long video and turn them into ready-to-review vertical clips.</p></div>
     </div>
     <div className="clip-grid">
       <section className="ms-panel clip-source-panel">
@@ -188,7 +188,7 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
           </label>
           {previewUrl&&<video className="clip-source-preview" controls src={previewUrl}/>}
           <div className="clip-audio-mode">
-            <div><b>Caption audio source</b><small>Choose which speech MetroSchedule should transcribe.</small></div>
+            <div><b>Caption audio source</b><small>Choose which speech BOOMIN should transcribe.</small></div>
             <div className="clip-source-tabs">
               <button type="button" className={audioMode==="original"?"active":""} onClick={()=>setAudioMode("original")}><AudioLines size={14}/> Original audio</button>
               <button type="button" className={audioMode==="voiceover"?"active":""} onClick={()=>setAudioMode("voiceover")}><Mic size={14}/> My voice-over</button>

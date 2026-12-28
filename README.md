@@ -1,8 +1,8 @@
-# MetroSchedule
+# BOOMIN
 
 **Your YouTube channel. Your schedule. Just WhatsApp.**
 
-MetroSchedule is an AI-powered YouTube management platform. Users can chat through WhatsApp or use the dashboard to understand their channel, plan content, improve video metadata and schedule publishing.
+BOOMIN is an AI-powered YouTube management platform. Users can chat through WhatsApp or use the dashboard to understand their channel, plan content, improve video metadata and schedule publishing.
 
 ## AI engine
 

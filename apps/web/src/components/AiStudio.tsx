@@ -78,7 +78,7 @@ export default function AiStudio({ session }: { session: Session }) {
         const result = await response.json().catch(() => ({})) as { job?: { id: string; title: string; scheduled_for: string; status: string }; error?: string };
         if (!response.ok || !result.job) throw new Error(result.error ?? "The video could not be added to the publishing queue.");
         setPendingSchedule(null);
-        setTurns([...next, { role: "assistant", content: "## Video added to the publishing queue\n\n**Title:** " + result.job.title + "\n\n**Scheduled for:** " + new Date(result.job.scheduled_for).toLocaleString("en-NG", { timeZone: "Africa/Lagos" }) + "\n\n**Job ID:** " + result.job.id + "\n\nThe upload is queued as private. MetroSchedule will process it ahead of the scheduled time." }]);
+        setTurns([...next, { role: "assistant", content: "## Video added to the publishing queue\n\n**Title:** " + result.job.title + "\n\n**Scheduled for:** " + new Date(result.job.scheduled_for).toLocaleString("en-NG", { timeZone: "Africa/Lagos" }) + "\n\n**Job ID:** " + result.job.id + "\n\nThe upload is queued as private. BOOMIN will process it ahead of the scheduled time." }]);
         return;
       }
       if (pendingSchedule && /^(cancel|cancel schedule|no)$/i.test(message.trim())) {
@@ -153,7 +153,7 @@ export default function AiStudio({ session }: { session: Session }) {
         if (!actionResponse.ok || !action.job) throw new Error(action.error ?? "The video action could not be started.");
         const label = actionKind === "caption" ? "Caption Studio job" : actionKind === "clip" ? "Clip Studio job" : "Publishing schedule";
         const detail = "**Status:** " + action.job.status;
-        setTurns([...next, { role: "assistant", content: "## " + label + " created\n\n**Video:** " + (action.job.title ?? action.job.source_title ?? attachedVideo.name) + "\n\n**Job ID:** " + action.job.id + "\n\n" + detail + "\n\nThe operation was accepted by MetroSchedule. You can track its progress in the relevant workspace." }]);
+        setTurns([...next, { role: "assistant", content: "## " + label + " created\n\n**Video:** " + (action.job.title ?? action.job.source_title ?? attachedVideo.name) + "\n\n**Job ID:** " + action.job.id + "\n\n" + detail + "\n\nThe operation was accepted by BOOMIN. You can track its progress in the relevant workspace." }]);
         setAttachedVideo(null);
         if (fileInputRef.current) fileInputRef.current.value = "";
         return;
@@ -231,7 +231,7 @@ Your channel library and available data have been refreshed.`;
     } catch (err) {
       setTurns(previous);
       setInput(message);
-      setError(err instanceof Error ? err.message : "Could not reach MetroSchedule AI.");
+      setError(err instanceof Error ? err.message : "Could not reach BOOMIN.");
     } finally {
       setUploadingVideo(false);
       setLoading(false);
@@ -356,7 +356,7 @@ Your channel library and available data have been refreshed.`;
             <button className="creator-run-button" type="button" disabled={loading} onClick={() => void sendMessage(undefined, selectedTool.prompt, selectedTool.mode)}>
               <Sparkles size={15}/> {loading ? "Working…" : "Start with this tool"} <ArrowUpRight size={15}/>
             </button>
-            <span>MetroSchedule AI will guide you through any details it needs.</span>
+            <span>BOOMIN will guide you through any details it needs.</span>
           </div>
         </div>}
         {savedItems.length > 0 && <div className="creator-saved">
@@ -377,7 +377,7 @@ Your channel library and available data have been refreshed.`;
                 <button type="button" key={prompt} disabled={loading} onClick={() => void sendMessage(undefined, prompt)}><Sparkles size={16}/><span>{prompt}</span><span className="suggestion-arrow">↗</span></button>
               ))}
             </div>
-            {loading && <div className="ai-thinking ai-first-thinking"><span/><span/><span/> MetroSchedule AI is preparing your response…</div>}
+            {loading && <div className="ai-thinking ai-first-thinking"><span/><span/><span/> BOOMIN is preparing your response…</div>}
             {error && <p className="ai-error ai-empty-error" role="alert">{error}</p>}
           </div>
         ) : (
@@ -405,18 +405,18 @@ Your channel library and available data have been refreshed.`;
                       <span className="ai-research-open">Watch ↗</span>
                     </a>
                   ))}</div>}
-                  {turn.role === "assistant" && <div className="turn-meta"><span>MetroSchedule AI</span><div className="turn-actions"><button type="button" onClick={() => void copyAnswer(turn.content, index)} aria-label="Copy response">{copiedIndex === index ? <Check size={13}/> : <Copy size={13}/>} {copiedIndex === index ? "Copied" : "Copy"}</button><button type="button" onClick={() => setSavedItems(items => [{title: turns[index-1]?.content.slice(0,54) || "Creator output",content:turn.content,savedAt:Date.now()},...items.filter(item=>item.content!==turn.content)])}><Bookmark size={13}/> Save</button>{index > 0 && <button type="button" onClick={() => void sendMessage(undefined, turns[index-1]?.content || "")}><RefreshCw size={13}/> Regenerate</button>}</div></div>}
+                  {turn.role === "assistant" && <div className="turn-meta"><span>BOOMIN</span><div className="turn-actions"><button type="button" onClick={() => void copyAnswer(turn.content, index)} aria-label="Copy response">{copiedIndex === index ? <Check size={13}/> : <Copy size={13}/>} {copiedIndex === index ? "Copied" : "Copy"}</button><button type="button" onClick={() => setSavedItems(items => [{title: turns[index-1]?.content.slice(0,54) || "Creator output",content:turn.content,savedAt:Date.now()},...items.filter(item=>item.content!==turn.content)])}><Bookmark size={13}/> Save</button>{index > 0 && <button type="button" onClick={() => void sendMessage(undefined, turns[index-1]?.content || "")}><RefreshCw size={13}/> Regenerate</button>}</div></div>}
                 </div>
               </article>
             ))}
-            {loading && <div className="ai-thinking"><span/><span/><span/> MetroSchedule AI is thinking…</div>}
+            {loading && <div className="ai-thinking"><span/><span/><span/> BOOMIN is thinking…</div>}
           </div>
         )}
         {error && turns.length > 0 && <p className="ai-error" role="alert">{error}</p>}
         <form className="ai-composer" onSubmit={(event) => void sendMessage(event)}>
           <input ref={fileInputRef} type="file" accept="video/*" hidden onChange={(event) => setAttachedVideo(event.target.files?.[0] ?? null)} />
           {attachedVideo && <div className="ai-attached-video"><span>{attachedVideo.name}</span><button type="button" onClick={() => { setAttachedVideo(null); if (fileInputRef.current) fileInputRef.current.value = ""; }}>Remove</button></div>}
-          <textarea value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={handleComposerKey} placeholder={mode === "general" ? "Ask about YouTube, content ideas, titles or scripts…" : "Ask a question about your channel…"} rows={2} maxLength={4000} disabled={loading} aria-label="Message MetroSchedule AI"/>
+          <textarea value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={handleComposerKey} placeholder={mode === "general" ? "Ask about YouTube, content ideas, titles or scripts…" : "Ask a question about your channel…"} rows={2} maxLength={4000} disabled={loading} aria-label="Message BOOMIN"/>
           <div className="ai-composer-footer"><span>Enter to send · Shift + Enter for a new line · AI can make mistakes.</span><div className="ai-composer-actions">{pendingSchedule && <><button className="ai-attach-button" type="button" disabled={loading} onClick={() => void sendMessage(undefined, "Confirm schedule")}>Confirm schedule</button><button className="ai-attach-button" type="button" disabled={loading} onClick={() => void sendMessage(undefined, "Cancel schedule")}>Cancel</button></>}<button className="ai-attach-button" type="button" onClick={() => fileInputRef.current?.click()} disabled={loading || uploadingVideo}><Upload size={15}/> Attach video</button><button className="button" type="submit" disabled={loading || (!input.trim() && !attachedVideo)}>{uploadingVideo ? "Uploading…" : loading ? "Working…" : "Send"} <Send size={15}/></button></div></div>
         </form>
       </div>

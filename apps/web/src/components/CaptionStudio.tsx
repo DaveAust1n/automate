@@ -108,7 +108,7 @@ export default function CaptionStudio({session}:{session:Session}) {
       })});
       const body=await response.json().catch(()=>({}));
       if(!response.ok||!body.job)throw new Error(body.error??"Could not create the caption project.");
-      setJob(body.job);setSegments([]);setNotice("Project queued. MetroSchedule is transcribing your selected audio and styling the captions.");
+      setJob(body.job);setSegments([]);setNotice("Project queued. BOOMIN is transcribing your selected audio and styling the captions.");
       setFile(null);setTitle("");await refresh();
     }catch(e){setError(e instanceof Error?e.message:"Could not start Caption Studio.");}
     finally{setBusy(false);}
@@ -120,13 +120,13 @@ export default function CaptionStudio({session}:{session:Session}) {
       const response=await fetch(api+"/captions/jobs/"+job.id+"/transcript",{method:"PATCH",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({segments})});
       const body=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(body.error??"Could not save transcript edits.");
-      setJob({...job,status:"queued"});setNotice("Transcript edits saved. MetroSchedule will render a fresh export with your corrections.");
+      setJob({...job,status:"queued"});setNotice("Transcript edits saved. BOOMIN will render a fresh export with your corrections.");
     }catch(e){setError(e instanceof Error?e.message:"Could not save transcript.");}
     finally{setBusy(false);}
   }
   const status=job?.status==="queued"?"Waiting in queue":job?.status==="processing"?"Transcribing and rendering":job?.status==="completed"?"Export ready":job?.status==="failed"?"Processing failed":"";
   return <div className="caption-studio">
-    <header className="caption-hero"><span className="caption-hero-icon"><WandSparkles size={23}/></span><div><span className="caption-kicker">METROSCHEDULE AI · CREATOR TOOLS</span><h2>Caption Studio</h2><p>Turn a full video into a captioned edit with a visual style chosen for its content.</p></div></header>
+    <header className="caption-hero"><span className="caption-hero-icon"><WandSparkles size={23}/></span><div><span className="caption-kicker">BOOMIN AI · CREATOR TOOLS</span><h2>Caption Studio</h2><p>Turn a full video into a captioned edit with a visual style chosen for its content.</p></div></header>
     <div className="caption-layout">
       <section className="ms-panel caption-panel">
         <div className="caption-heading"><span>01</span><div><h3>Choose your video</h3><p>Upload the original video file you own or have permission to edit.</p></div></div>
