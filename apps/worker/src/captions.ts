@@ -140,8 +140,8 @@ export function buildAssSubtitles(segments: TranscriptSegment[], styleInput: Cap
   ];
   let count = 0;
   for (const segment of segments) {
-    const start = Math.max(segment.start, clipStart);
-    const end = Math.min(segment.end, clipEnd);
+    const start = Math.max(segment.start, clipStart) - clipStart;
+    const end = Math.min(segment.end, clipEnd) - clipStart;
     if (!(end > start) || !segment.text.trim()) continue;
     const duration = end - start;
     const words = segment.text.trim().split(/\s+/).filter(Boolean);
