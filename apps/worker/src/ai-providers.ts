@@ -104,6 +104,27 @@ export async function generateVisionJson(request: VisionRequest): Promise<{ valu
   throw new Error("All caption vision providers failed. " + failures.join(" | ").slice(0, 900));
 }
 
+export async function generateCaptionTextJson(prompt: string): Promise<{ value: unknown; provider: ProviderName; model: string }> {
+  const providers = configuredProviders("text");
+  if (!providers.length) throw new Error("No caption text provider is configured. Set a provider API key and caption text model.");
+  const failures: string[] = [];
+  for (const provider of providers) {
+    try {
+      const raw = provider.name === "gemini"
+        ? await callGemini(provider, prompt, [])
+        : await callOpenAiCompatible(provider, prompt, []);
+      const value = extractJson(raw);
+      console.info("[metroschedule-ai-providers] caption-text completed with " + provider.name + "/" + provider.model);
+      return { value, provider: provider.name, model: provider.model };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown provider error";
+      failures.push(provider.name + ": " + message);
+      console.warn("[metroschedule-ai-providers] " + provider.name + " failed for caption-text; trying next configured provider.");
+    }
+  }
+  throw new Error("All caption text providers failed. " + failures.join(" | ").slice(0, 900));
+}
+
 export function getCaptionProviderConfiguration() {
   return {
     visionOrder: env("CAPTION_VISION_PROVIDER_ORDER") || "gemini,groq,openai",
