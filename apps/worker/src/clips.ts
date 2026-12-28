@@ -271,7 +271,9 @@ async function processJob(job: Job) {
 async function tick() {
   const {data:jobs,error}=await db.rpc("claim_due_clip_jobs",{p_worker_id:workerId,p_limit:concurrency});
   if(error)throw error;
-  await Promise.all(((jobs??[]) as Job[]).map(job=>processJob(job)));
+  const claimed=(jobs??[]) as Job[];
+  if(claimed.length)console.info("["+service+"] Claimed "+claimed.length+"/"+concurrency+" clip jobs.");
+  await Promise.all(claimed.map(job=>processJob(job)));
 }
 async function main() {
   console.info("["+service+"] Started as "+workerId+"; concurrency="+concurrency+"; polling every "+pollMs+"ms.");
