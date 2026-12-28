@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { analyseCaptionStyleFromFrames, buildAssSubtitles, DEFAULT_CAPTION_STYLE, type CaptionStyle } from "./captions.js";
+import { analyseCaptionStyleFromFrames, buildAssSubtitles, type CaptionStyle } from "./captions.js";
 import { randomBytes } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -157,6 +157,7 @@ async function analyseVisualFrames(source: string, workDir: string, duration: nu
     context: observations.join("\n").slice(0, 22000),
     status: observations.length ? "complete" as const : "no_observations" as const,
     framesAnalysed: files.length,
+    framePaths: files.map(file => path.join(frameDir, file)),
   };
 }
 
@@ -203,7 +204,7 @@ async function processJob(job: Job) {
     if(!duration||duration<15)throw new Error("Could not read the video duration or the video is too short.");
     const segments=await transcribeVideo(source,workDir);
     const transcript=segments.map(s=>"["+s.start.toFixed(1)+"-"+s.end.toFixed(1)+"] "+s.text).join("\n").slice(0,250000);
-    let visual = { context: "", status: "unavailable" as string, framesAnalysed: 0 };
+    let visual: { context: string; status: string; framesAnalysed: number; framePaths: string[] } = { context: "", status: "unavailable", framesAnalysed: 0, framePaths: [] };
     try {
       visual = await analyseVisualFrames(source, workDir, duration);
     } catch (error) {
