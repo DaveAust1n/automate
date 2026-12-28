@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { Clapperboard, Clock3, Download, Eye, FileVideo, Film, LoaderCircle, Scissors, Sparkles, Upload, Youtube } from "lucide-react";
+import { Clapperboard, Clock3, Download, Eye, FileVideo, Film, LoaderCircle, Scissors, Sparkles, Upload, Youtube, Mic, Pause, AudioLines } from "lucide-react";
 import { Upload as TusUpload } from "tus-js-client";
 import "../clip-studio.css";
 
@@ -24,9 +24,36 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
   const [uploadProgress,setUploadProgress]=useState(0);
   const [pendingUpload,setPendingUpload]=useState<{fingerprint:string;path:string}|null>(null);
   const [feedbackBusy,setFeedbackBusy]=useState<number|null>(null);
-  const [notice,setNotice]=useState("");
+  const [notice,setNotice]=useState("");\n  const [audioMode,setAudioMode]=useState<"original"|"voiceover">("original");\n  const [voiceover,setVoiceover]=useState<Blob|null>(null);\n  const [voiceUrl,setVoiceUrl]=useState("");\n  const [previewUrl,setPreviewUrl]=useState("");\n  const [recording,setRecording]=useState(false);\n  const [recordingSeconds,setRecordingSeconds]=useState(0);\n  const [originalVolume,setOriginalVolume]=useState(20);\n  const recorder=useRef<MediaRecorder|null>(null);\n  const recorderStream=useRef<MediaStream|null>(null);\n  const recorderChunks=useRef<Blob[]>([]);\n  const recordingTimer=useRef<number|null>(null);
   const [error,setError]=useState("");
   const selected=useMemo(()=>videos.find(v=>v.youtube_video_id===selectedVideo),[videos,selectedVideo]);
+  useEffect(()=>{if(!file){setPreviewUrl("");return;}const url=URL.createObjectURL(file);setPreviewUrl(url);return()=>URL.revokeObjectURL(url);},[file]);
+  useEffect(()=>{if(!voiceUrl)return;return()=>URL.revokeObjectURL(voiceUrl);},[voiceUrl]);
+  useEffect(()=>()=>{recorderStream.current?.getTracks().forEach(track=>track.stop());if(recordingTimer.current)window.clearInterval(recordingTimer.current);},[]);
+  async function startVoiceRecording(){
+    setError("");setNotice("");
+    if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined"){setError("This browser does not support in-app recording. Use a current Chrome or Edge browser.");return;}
+    try{
+      const media=await navigator.mediaDevices.getUserMedia({audio:true});
+      recorderStream.current=media;recorderChunks.current=[];
+      const mimeType=MediaRecorder.isTypeSupported("audio/webm;codecs=opus")?"audio/webm;codecs=opus":MediaRecorder.isTypeSupported("audio/mp4")?"audio/mp4":"";
+      const instance=new MediaRecorder(media,mimeType?{mimeType}:undefined);recorder.current=instance;
+      instance.ondataavailable=e=>{if(e.data.size)recorderChunks.current.push(e.data);};
+      instance.onstop=()=>{
+        const type=instance.mimeType.includes("mp4")?"audio/mp4":"audio/webm";
+        const blob=new Blob(recorderChunks.current,{type});setVoiceover(blob);
+        setVoiceUrl(old=>{if(old)URL.revokeObjectURL(old);return URL.createObjectURL(blob);});
+        media.getTracks().forEach(track=>track.stop());recorderStream.current=null;setRecording(false);
+        if(recordingTimer.current)window.clearInterval(recordingTimer.current);recordingTimer.current=null;
+        setNotice("Voice-over saved. MetroSchedule will transcribe this recording instead of the video's original speech.");
+      };
+      instance.start(1000);setRecording(true);setRecordingSeconds(0);
+      recordingTimer.current=window.setInterval(()=>setRecordingSeconds(value=>value+1),1000);
+    }catch(e){setError(e instanceof Error?e.message:"Microphone permission was not granted.");}
+  }
+  function stopVoiceRecording(){if(recorder.current?.state==="recording")recorder.current.stop();}
+  function elapsedLabel(value:number){return String(Math.floor(value/60)).padStart(2,"0")+":"+String(value%60).padStart(2,"0");}
+
 
   async function refreshJobs() {
     const api=apiBase(); if(!api)return;
@@ -77,16 +104,34 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
           upload.start();
         }).catch(reject);
       });
+      let voicePath:string|null=null,voiceMime:string|null=null,voiceFilename:string|null=null;
+      if(audioMode==="voiceover"&&voiceover){
+        voiceMime=voiceover.type.startsWith("audio/mp4")?"audio/mp4":"audio/webm";
+        voiceFilename="voiceover."+(voiceMime==="audio/mp4"?"m4a":"webm");
+        voicePath=session.user.id+"/"+crypto.randomUUID()+"-"+voiceFilename;
+        setNotice("Uploading your voice-over recording…");
+        await new Promise<void>((resolve,reject)=>{
+          const upload=new TusUpload(voiceover,{
+            endpoint:"https://"+projectRef+".storage.supabase.co/storage/v1/upload/resumable",
+            retryDelays:[0,3000,5000,10000,20000],
+            headers:{authorization:"Bearer "+session.access_token,apikey:publishableKey},
+            uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,chunkSize:2*1024*1024,
+            metadata:{bucketName:"clip-sources",objectName:voicePath,contentType:voiceMime,cacheControl:"3600"},
+            onError:reject,onProgress:(uploaded,total)=>setUploadProgress(Math.round(uploaded/total*100)),onSuccess:()=>resolve(),
+          });
+          void upload.findPreviousUploads().then(previous=>{if(previous.length)upload.resumeFromPreviousUpload(previous[0]!);upload.start();}).catch(reject);
+        });
+      }
       const api=apiBase();if(!api)throw new Error("The clipping API URL is not configured.");
       const response=await fetch(api+"/clips/jobs",{
         method:"POST",
         headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},
-        body:JSON.stringify({sourceType,sourceTitle,sourceStoragePath:path,sourceFilename:file.name,sourceMimeType:uploadMimeType,sourceSizeBytes:file.size,sourceYoutubeVideoId:sourceType==="youtube"?selectedVideo:null})
+        body:JSON.stringify({sourceType,sourceTitle,sourceStoragePath:path,sourceFilename:file.name,sourceMimeType:uploadMimeType,sourceSizeBytes:file.size,sourceYoutubeVideoId:sourceType==="youtube"?selectedVideo:null,voiceoverStoragePath:voicePath,voiceoverFilename:voiceFilename,voiceoverMimeType:voiceMime,voiceoverSizeBytes:voiceover?.size??null,originalAudioVolume:originalVolume})
       });
       const body=await response.json().catch(()=>({}));
       if(!response.ok||!body.job)throw new Error(body.error??"Could not create the clipping job.");
       setJob(body.job);setNotice("Video received. MetroSchedule is transcribing it and finding clip-worthy moments.");setUploadProgress(100);setPendingUpload(null);
-      setFile(null);setTitle("");
+      setFile(null);setTitle("");setVoiceover(null);setVoiceUrl("");
     }catch(e){setError(e instanceof Error?e.message:"Could not start clipping.");}
     finally{setBusy(false);}
   }
@@ -130,9 +175,24 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
             <span>{file?(file.size/1024/1024).toFixed(1)+" MB · "+(file.type||"video"):"MP4, MOV, WebM and other browser-supported video files · Max 2 GB"}</span>
             <input type="file" accept="video/*" onChange={e=>setFile(e.target.files?.[0]??null)}/>
           </label>
+                    </label>
+          {previewUrl&&<video className="clip-source-preview" controls src={previewUrl}/>}
+          <div className="clip-audio-mode">
+            <div><b>Caption audio source</b><small>Choose which speech MetroSchedule should transcribe.</small></div>
+            <div className="clip-source-tabs">
+              <button type="button" className={audioMode==="original"?"active":""} onClick={()=>setAudioMode("original")}><AudioLines size={14}/> Original audio</button>
+              <button type="button" className={audioMode==="voiceover"?"active":""} onClick={()=>setAudioMode("voiceover")}><Mic size={14}/> My voice-over</button>
+            </div>
+            {audioMode==="voiceover"&&<div className="clip-voice-recorder">
+              <div><b>{recording?"Recording voice-over":voiceover?"Voice-over ready":"Record while previewing your video"}</b><small>{recording?elapsedLabel(recordingSeconds):voiceover?Math.round(voiceover.size/1024)+" KB saved":"Play the video preview above, then record your narration."}</small></div>
+              {recording?<button type="button" onClick={stopVoiceRecording}><Pause size={14}/> Stop</button>:<button type="button" onClick={()=>void startVoiceRecording()}><Mic size={14}/> {voiceover?"Record again":"Start recording"}</button>}
+              {voiceUrl&&<audio controls src={voiceUrl}/>}
+              <label>Original video audio underneath <b>{originalVolume}%</b><input type="range" min="0" max="100" value={originalVolume} onChange={e=>setOriginalVolume(Number(e.target.value))}/><small>Set to 0% to use only your voice-over.</small></label>
+            </div>}
+          </div>
           <div className="clip-processing-note"><Sparkles size={15}/><span>AI transcribes the audio, scores moments for standalone value and renders selected clips in vertical format. Large uploads can resume after network interruptions.</span></div>
           {busy&&<div className="clip-upload-progress"><span>Secure upload</span><b>{uploadProgress}%</b><i><span style={{width:uploadProgress+"%"}}/></i></div>}
-          <button className="ms-primary clip-start" type="submit" disabled={busy||!file||(sourceType==="youtube"&&!selected)}><Scissors size={16}/>{busy?"Uploading…":"Find my best clips"}</button>
+          <button className="ms-primary clip-start" type="submit" disabled={busy||!file||(sourceType==="youtube"&&!selected)||(audioMode==="voiceover"&&!voiceover)}><Scissors size={16}/>{busy?"Uploading…":"Find my best clips"}</button>
         </form>
       </section>
       <section className="ms-panel clip-how-panel">
