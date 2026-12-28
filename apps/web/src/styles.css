@@ -428,3 +428,11 @@ button:disabled{opacity:.6;cursor:wait}
 .ai-formatted-message pre code{font:11px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace}
 .ai-formatted-message blockquote{margin:0;padding:9px 13px;border-left:3px solid var(--ms-accent,#35cdb5);background:rgba(125,145,165,.08);border-radius:0 7px 7px 0;color:var(--ms-muted,#a4b4c3)}
 :root[data-theme="light"] .ai-formatted-message strong,:root[data-theme="light"] .ai-formatted-message h3,:root[data-theme="light"] .ai-formatted-message h4,:root[data-theme="light"] .ai-formatted-message h5{color:#203248}
+
+
+.ai-composer-actions{display:flex;align-items:center;gap:10px}
+.ai-attach-button{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--border,#dbe2ea);background:transparent;color:inherit;border-radius:10px;padding:9px 12px;font:inherit;font-size:13px;cursor:pointer}
+.ai-attach-button:disabled{opacity:.55;cursor:not-allowed}
+.ai-attached-video{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 12px;margin-bottom:8px;border:1px solid var(--border,#dbe2ea);border-radius:10px;font-size:13px}
+.ai-attached-video span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ai-attached-video button{border:0;background:transparent;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;font-size:12px}

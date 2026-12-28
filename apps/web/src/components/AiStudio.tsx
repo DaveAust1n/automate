@@ -135,6 +135,7 @@ export default function AiStudio({ session }: { session: Session }) {
         const detail = actionKind === "schedule" ? "**Scheduled for:** " + new Date(action.job.scheduled_for ?? "").toLocaleString("en-NG", { timeZone: "Africa/Lagos" }) : "**Status:** " + action.job.status;
         setTurns([...next, { role: "assistant", content: "## " + label + " created\\n\\n**Video:** " + (action.job.title ?? action.job.source_title ?? attachedVideo.name) + "\\n\\n**Job ID:** " + action.job.id + "\\n\\n" + detail + "\\n\\nThe operation was accepted by MetroSchedule. You can track its progress in the relevant workspace." }]);
         setAttachedVideo(null);
+        if (fileInputRef.current) fileInputRef.current.value = "";
         return;
       }
 
