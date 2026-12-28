@@ -127,7 +127,7 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
             retryDelays:[0,3000,5000,10000,20000],
             headers:{authorization:"Bearer "+session.access_token,apikey:publishableKey},
             uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,chunkSize:2*1024*1024,
-            metadata:{bucketName:"clip-sources",objectName:voicePath,contentType:voiceMime,cacheControl:"3600"},
+            metadata:{bucketName:"clip-sources",objectName:voicePath!,contentType:voiceMime!,cacheControl:"3600"},
             onError:reject,onProgress:(uploaded,total)=>setUploadProgress(Math.round(uploaded/total*100)),onSuccess:()=>resolve(),
           });
           void upload.findPreviousUploads().then(previous=>{if(previous.length)upload.resumeFromPreviousUpload(previous[0]!);upload.start();}).catch(reject);
