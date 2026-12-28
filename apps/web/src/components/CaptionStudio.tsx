@@ -140,7 +140,7 @@ export default function CaptionStudio({session}:{session:Session}) {
             <button type="button" className={mode==="voiceover"?"active":""} onClick={()=>setMode("voiceover")}><Mic size={16}/> Record a voice-over</button>
           </div>
           {mode==="voiceover"&&<div className="caption-recorder">
-            <div><span className={recording?"caption-live-dot":""}/><b>{recording?"Recording voice-over":voiceover?"Voice-over recorded":"Ready to record"}</b><small>{recording?formatTime(elapsed):voiceover?Math.round(voiceover.size/1024)+" KB saved":"Use your microphone while previewing the original video separately."}</small></div>
+            <div><span className={recording?"caption-live-dot":""}/><b>{recording?"Recording voice-over":voiceover?"Voice-over recorded":"Ready to record"}</b><small>{recording?formatTime(elapsed):voiceover?Math.round(voiceover.size/1024)+" KB saved":"Start the video at 00:00 before recording and keep it playing so your voice-over stays aligned."}</small></div>
             {recording?<button type="button" className="caption-record-stop" onClick={stopRecording}><Pause size={15}/> Stop recording</button>:<button type="button" className="caption-record-start" onClick={()=>void startRecording()}><Mic size={15}/> {voiceover?"Record again":"Start recording"}</button>}
             {voiceUrl&&<audio controls src={voiceUrl}/>}
           </div>}
