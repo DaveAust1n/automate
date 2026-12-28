@@ -5,3 +5,97 @@
 .clip-upload-progress{display:grid;grid-template-columns:1fr auto;gap:7px 12px;margin-top:12px;font-size:10px;color:var(--ms-muted,#718096)}.clip-upload-progress b{color:#0b8b78}.clip-upload-progress>i{grid-column:1/-1;height:6px;border-radius:10px;background:#e8edf1;overflow:hidden}.clip-upload-progress>i>span{display:block;height:100%;background:#18a88d;border-radius:10px;transition:width .2s ease}
 
 .clip-feedback-actions{display:flex;gap:7px;margin-top:11px}.clip-feedback-actions button{flex:1;border:1px solid var(--ms-border,#dce4ec);background:transparent;color:var(--ms-muted,#718096);padding:8px 7px;border-radius:7px;font-size:9px;font-weight:700;cursor:pointer}.clip-feedback-actions button.selected{border-color:#0b8b78;background:#e8f7f4;color:#087966}.clip-feedback-actions button:disabled{opacity:.55;cursor:wait}
+
+
+/* Align Clip Studio with MetroSchedule's selected theme and blue accent system. */
+.clip-studio{
+  --ms-panel:var(--ms-surface);
+  --ms-subtle:var(--ms-surface-2);
+  color:var(--ms-text);
+}
+.clip-hero-icon,
+.clip-signal>span,
+.clip-history-icon{
+  background:var(--ms-accent-soft);
+  color:var(--ms-accent);
+}
+.clip-kicker,
+.clip-step,
+.clip-card-top b,
+.clip-hook,
+.clip-download,
+.clip-history .clip-section-title button,
+.clip-processing-note svg,
+.clip-progress svg,
+.clip-upload-progress b{
+  color:var(--ms-accent);
+}
+.clip-step{background:var(--ms-accent-soft)}
+.clip-private{color:var(--ms-accent)}
+.clip-private span{background:var(--ms-accent)}
+.clip-source-tabs{background:var(--ms-surface-2)}
+.clip-source-tabs button.active{
+  background:var(--ms-surface);
+  color:var(--ms-accent);
+  box-shadow:0 1px 4px rgba(22,39,63,.10);
+}
+.clip-field input,
+.clip-field select{
+  background:var(--ms-surface-2);
+  color:var(--ms-text);
+  border-color:var(--ms-border);
+}
+.clip-drop{
+  border-color:color-mix(in srgb,var(--ms-accent) 38%,var(--ms-border));
+  color:var(--ms-accent);
+  background:var(--ms-surface-2);
+  transition:border-color .18s ease,background .18s ease,transform .18s ease;
+}
+.clip-drop:hover{
+  border-color:var(--ms-accent);
+  background:var(--ms-accent-soft);
+}
+.clip-drop strong{color:var(--ms-text)}
+.clip-drop span,.clip-drop input{color:var(--ms-muted)}
+.clip-processing-note{background:var(--ms-surface-2)}
+.clip-signal>span{background:var(--ms-accent-soft)}
+.clip-start.ms-primary{
+  min-height:46px;
+  border-radius:9px;
+  background:var(--ms-accent)!important;
+  color:#fff!important;
+  box-shadow:0 6px 15px color-mix(in srgb,var(--ms-accent) 18%,transparent);
+  transition:transform .18s ease,background .18s ease,box-shadow .18s ease;
+}
+.clip-start.ms-primary:hover:not(:disabled){
+  background:color-mix(in srgb,var(--ms-accent) 86%,#000)!important;
+  transform:translateY(-1px);
+  box-shadow:0 9px 20px color-mix(in srgb,var(--ms-accent) 24%,transparent);
+}
+.clip-start.ms-primary:disabled{transform:none;box-shadow:none}
+.clip-upload-progress>i{background:var(--ms-surface-2)}
+.clip-upload-progress>i>span{background:var(--ms-accent)}
+.clip-card-top b{color:var(--ms-accent)}
+.clip-hook{color:var(--ms-accent)}
+.clip-caption{background:var(--ms-surface-2);color:var(--ms-text)}
+.clip-feedback-actions button{
+  min-height:36px;
+  border-radius:8px;
+  transition:background .16s ease,border-color .16s ease,color .16s ease;
+}
+.clip-feedback-actions button:hover:not(:disabled){
+  border-color:var(--ms-accent);
+  color:var(--ms-accent);
+  background:var(--ms-accent-soft);
+}
+.clip-feedback-actions button.selected{
+  border-color:var(--ms-accent);
+  background:var(--ms-accent-soft);
+  color:var(--ms-accent);
+}
+.clip-history .clip-section-title button:hover,
+.clip-download:hover{color:var(--ms-accent)}
+.clip-status.completed{background:#e8f7f0;color:#16845c}
+:root[data-theme="dark"] .clip-drop strong{color:var(--ms-text)}
+:root[data-theme="dark"] .clip-drop span,
+:root[data-theme="dark"] .clip-drop input{color:var(--ms-muted)}
