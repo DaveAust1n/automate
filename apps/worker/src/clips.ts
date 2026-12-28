@@ -23,7 +23,7 @@ const geminiKey = process.env.GEMINI_API_KEY;
 const visionModel = process.env.CLIP_VISION_MODEL ?? "gemini-2.5-flash";
 const maxVisualFrames = Math.max(8, Math.min(36, Number(process.env.CLIP_MAX_VISUAL_FRAMES ?? 24)));
 const pollMs = Math.max(5000, Number(process.env.CLIP_WORKER_POLL_MS ?? 12000));
-const concurrency = Math.max(1, Math.min(8, Math.floor(Number(process.env.CLIP_WORKER_CONCURRENCY ?? 1)) || 1));
+const concurrency = Math.max(1, Math.min(3, Math.floor(Number(process.env.CLIP_WORKER_CONCURRENCY ?? 1)) || 1));
 const audioChunkSeconds = 480;
 
 if (!supabaseUrl || !serviceKey) {
