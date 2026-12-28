@@ -186,7 +186,6 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
             <span>{file?(file.size/1024/1024).toFixed(1)+" MB · "+(file.type||"video"):"MP4, MOV, WebM and other browser-supported video files · Max 2 GB"}</span>
             <input type="file" accept="video/*" onChange={e=>setFile(e.target.files?.[0]??null)}/>
           </label>
-                    </label>
           {previewUrl&&<video className="clip-source-preview" controls src={previewUrl}/>}
           <div className="clip-audio-mode">
             <div><b>Caption audio source</b><small>Choose which speech MetroSchedule should transcribe.</small></div>
