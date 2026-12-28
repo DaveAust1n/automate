@@ -8,6 +8,7 @@ const apiPublicUrl = (process.env.API_PUBLIC_URL ?? "https://metroschedule-api-m
 const clientId = process.env.YOUTUBE_CLIENT_ID;
 const clientSecret = process.env.YOUTUBE_CLIENT_SECRET;
 const pollMs = Math.max(5000, Number(process.env.WORKER_POLL_MS ?? 15000));
+const concurrency = Math.max(1, Math.min(20, Math.floor(Number(process.env.PUBLISHING_WORKER_CONCURRENCY ?? 2)) || 2));
 const chunkSize = 8 * 1024 * 1024;
 
 if (!supabaseUrl || !serviceKey || !clientId || !clientSecret || !apiPublicUrl) {
@@ -228,13 +229,15 @@ async function tick() {
   }).eq("status", "queued").lte("scheduled_for", tooLate);
   if (lateError) throw lateError;
   const { data: jobs, error } = await db.rpc("claim_due_youtube_publications", {
-    p_worker_id: workerId, p_limit: 2,
+    p_worker_id: workerId, p_limit: concurrency,
   });
   if (error) throw error;
-  await Promise.all(((jobs ?? []) as Job[]).map(job => processJob(job)));
+  const claimed = (jobs ?? []) as Job[];
+  if (claimed.length) console.info(`[${service}] Claimed ${claimed.length}/${concurrency} publishing jobs.`);
+  await Promise.all(claimed.map(job => processJob(job)));
 }
 async function main() {
-  console.info(`[${service}] Started as ${workerId}; polling every ${pollMs}ms.`);
+  console.info(`[${service}] Started as ${workerId}; concurrency=${concurrency}; polling every ${pollMs}ms.`);
   while (!stopping) {
     try { await tick(); } catch (error) { console.error(`[${service}] Queue poll failed`, error); }
     await new Promise(resolve => setTimeout(resolve, pollMs));
