@@ -639,9 +639,13 @@ app.post<{ Body: CreateClipJobBody }>("/clips/jobs", async (request, reply) => {
     const filename = body.sourceFilename?.trim() ?? "";
     const mime = body.sourceMimeType?.trim() ?? "";
     const size = Number(body.sourceSizeBytes);
+    const voicePath = body.voiceoverStoragePath?.trim() ?? "";
+    const voiceMime = body.voiceoverMimeType?.trim() ?? "";
+    const voiceSize = Number(body.voiceoverSizeBytes ?? 0);
     if (!sourceType || !path.startsWith(user.id + "/") || !filename || !mime.startsWith("video/") ||
-        !Number.isSafeInteger(size) || size < 1 || size > 2 * 1024 * 1024 * 1024) {
-      return reply.code(400).send({ error: "Choose a valid video file up to 2 GB." });
+        !Number.isSafeInteger(size) || size < 1 || size > 2 * 1024 * 1024 * 1024 ||
+        (voicePath && (!voicePath.startsWith(user.id + "/") || !voiceMime.startsWith("audio/") || !Number.isSafeInteger(voiceSize) || voiceSize < 1 || voiceSize > 200 * 1024 * 1024))) {
+      return reply.code(400).send({ error: "Choose a valid video and, if used, a valid voice-over recording." });
     }
     let channelId: string | null = null;
     let sourceTitle = body.sourceTitle?.trim() || filename;
@@ -664,7 +668,7 @@ app.post<{ Body: CreateClipJobBody }>("/clips/jobs", async (request, reply) => {
       source_youtube_video_id: body.sourceYoutubeVideoId ?? null,
       source_title: sourceTitle.slice(0, 180), source_storage_path: path,
       source_filename: filename.slice(0, 255), source_mime_type: mime.slice(0, 100),
-      source_size_bytes: size, status: "queued",
+      source_size_bytes: size,\n      voiceover_storage_path: voicePath || null, voiceover_filename: voicePath ? String(body.voiceoverFilename ?? "voiceover").slice(0,255) : null,\n      voiceover_mime_type: voicePath ? voiceMime.slice(0,100) : null, voiceover_size_bytes: voicePath ? voiceSize : null,\n      original_audio_volume: Math.max(0,Math.min(100,Math.round(Number(body.originalAudioVolume ?? 20)))), status: "queued",
     }).select("id,user_id,source_type,source_title,status,clips,summary,created_at").single();
     if (error) throw error;
     return reply.code(202).send({ job });
