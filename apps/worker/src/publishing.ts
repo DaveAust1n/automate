@@ -8,7 +8,7 @@ const apiPublicUrl = (process.env.API_PUBLIC_URL ?? "https://metroschedule-api-m
 const clientId = process.env.YOUTUBE_CLIENT_ID;
 const clientSecret = process.env.YOUTUBE_CLIENT_SECRET;
 const pollMs = Math.max(5000, Number(process.env.WORKER_POLL_MS ?? 15000));
-const concurrency = Math.max(1, Math.min(20, Math.floor(Number(process.env.PUBLISHING_WORKER_CONCURRENCY ?? 2)) || 2));
+const concurrency = Math.max(1, Math.min(5, Math.floor(Number(process.env.PUBLISHING_WORKER_CONCURRENCY ?? 2)) || 2));
 const chunkSize = 8 * 1024 * 1024;
 
 if (!supabaseUrl || !serviceKey || !clientId || !clientSecret || !apiPublicUrl) {
