@@ -731,6 +731,94 @@ app.post<{ Params: { id: string }; Body: { clipIndex?: number; decision?: "keep"
   },
 );
 
+type CreateCaptionJobBody = {
+  sourceTitle?: string; sourceStoragePath?: string; sourceFilename?: string; sourceMimeType?: string; sourceSizeBytes?: number;
+  voiceoverStoragePath?: string | null; voiceoverFilename?: string | null; voiceoverMimeType?: string | null; voiceoverSizeBytes?: number | null;
+  audioMode?: "original" | "voiceover"; originalAudioVolume?: number;
+};
+app.post<{ Body: CreateCaptionJobBody }>("/captions/jobs", async (request, reply) => {
+  try {
+    if (!adminSupabase) return reply.code(503).send({ error: "Caption Studio is not configured." });
+    const user = await authenticatedUser(request.headers.authorization);
+    if (!user) return reply.code(401).send({ error: "Sign in before creating a caption project." });
+    const body = request.body ?? {};
+    const sourcePath = body.sourceStoragePath?.trim() ?? "";
+    const filename = body.sourceFilename?.trim() ?? "";
+    const mime = body.sourceMimeType?.trim() ?? "";
+    const size = Number(body.sourceSizeBytes);
+    const audioMode = body.audioMode === "voiceover" ? "voiceover" : body.audioMode === "original" ? "original" : null;
+    const voicePath = body.voiceoverStoragePath?.trim() ?? "";
+    const voiceSize = Number(body.voiceoverSizeBytes ?? 0);
+    if (!sourcePath.startsWith(user.id + "/") || !filename || !mime.startsWith("video/") ||
+        !Number.isSafeInteger(size) || size < 1 || size > 2 * 1024 * 1024 * 1024 || !audioMode ||
+        (audioMode === "voiceover" && (!voicePath.startsWith(user.id + "/") || !String(body.voiceoverMimeType ?? "").startsWith("audio/") || !Number.isSafeInteger(voiceSize) || voiceSize < 1 || voiceSize > 200 * 1024 * 1024))) {
+      return reply.code(400).send({ error: "Choose a valid video and audio mode. Voice-over mode requires a recorded or uploaded voice-over." });
+    }
+    const { data: job, error } = await adminSupabase.from("caption_jobs").insert({
+      user_id: user.id, source_title: String(body.sourceTitle ?? filename).slice(0, 180),
+      source_storage_path: sourcePath, source_filename: filename.slice(0, 255),
+      source_mime_type: mime.slice(0, 100), source_size_bytes: size,
+      voiceover_storage_path: audioMode === "voiceover" ? voicePath : null,
+      voiceover_filename: audioMode === "voiceover" ? String(body.voiceoverFilename ?? "voiceover").slice(0, 255) : null,
+      voiceover_mime_type: audioMode === "voiceover" ? String(body.voiceoverMimeType).slice(0, 100) : null,
+      voiceover_size_bytes: audioMode === "voiceover" ? voiceSize : null,
+      audio_mode: audioMode, original_audio_volume: Math.max(0, Math.min(100, Math.round(Number(body.originalAudioVolume ?? 20)))),
+      status: "queued",
+    }).select("id,user_id,source_title,status,audio_mode,created_at").single();
+    if (error) throw error;
+    return reply.code(202).send({ job });
+  } catch (error) {
+    request.log.error({ err: error }, "Could not create Caption Studio job");
+    return reply.code(500).send({ error: error instanceof Error ? error.message : "Could not create the caption project." });
+  }
+});
+
+app.get("/captions/jobs", async (request, reply) => {
+  try {
+    if (!adminSupabase) return reply.code(503).send({ error: "Caption Studio is not configured." });
+    const user = await authenticatedUser(request.headers.authorization);
+    if (!user) return reply.code(401).send({ error: "Sign in to view caption projects." });
+    const { data, error } = await adminSupabase.from("caption_jobs").select("*")
+      .eq("user_id", user.id).order("created_at", { ascending: false }).limit(20);
+    if (error) throw error;
+    const jobs = await Promise.all((data ?? []).map(async (job: any) => {
+      if (!job.export_storage_path) return job;
+      const { data: signed } = await adminSupabase!.storage.from("caption-exports").createSignedUrl(job.export_storage_path, 900);
+      return { ...job, download_url: signed?.signedUrl ?? null };
+    }));
+    return reply.send({ jobs });
+  } catch (error) {
+    request.log.error({ err: error }, "Could not list Caption Studio jobs");
+    return reply.code(500).send({ error: "Could not load caption projects." });
+  }
+});
+
+app.patch<{ Params: { id: string }; Body: { segments?: Array<{ start?: number; end?: number; text?: string }> } }>(
+  "/captions/jobs/:id/transcript", async (request, reply) => {
+    try {
+      if (!adminSupabase) return reply.code(503).send({ error: "Caption Studio is not configured." });
+      const user = await authenticatedUser(request.headers.authorization);
+      if (!user) return reply.code(401).send({ error: "Sign in to edit captions." });
+      const input = request.body?.segments;
+      if (!Array.isArray(input) || input.length < 1 || input.length > 12000) return reply.code(400).send({ error: "Provide valid caption segments." });
+      const segments = input.map(segment => ({ start: Number(segment.start), end: Number(segment.end), text: String(segment.text ?? "").trim().slice(0, 500) }));
+      if (segments.some(segment => !Number.isFinite(segment.start) || !Number.isFinite(segment.end) || segment.start < 0 || segment.end <= segment.start || !segment.text)) {
+        return reply.code(400).send({ error: "Each caption needs valid start/end times and text." });
+      }
+      const { data: job, error } = await adminSupabase.from("caption_jobs").update({
+        transcript_segments: segments, transcript: segments.map(s => "[" + s.start.toFixed(2) + "-" + s.end.toFixed(2) + "] " + s.text).join("\\n"),
+        status: "queued", attempt_count: 0, worker_lock_id: null, error_message: null, completed_at: null, updated_at: new Date().toISOString(),
+      }).eq("id", request.params.id).eq("user_id", user.id).select("id,status").maybeSingle();
+      if (error) throw error;
+      if (!job) return reply.code(404).send({ error: "Caption project not found." });
+      return reply.code(202).send({ job });
+    } catch (error) {
+      request.log.error({ err: error }, "Could not save edited caption transcript");
+      return reply.code(500).send({ error: "Could not save your transcript edits." });
+    }
+  },
+);
+
 app.post<{ Body: { transcript?: string; visualContext?: string; durationSeconds?: number; sourceTitle?: string; userId?: string } }>(
   "/internal/clips/analyse",
   async (request, reply) => {
