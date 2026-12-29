@@ -62,3 +62,13 @@ Never expose service-role keys or the Groq key to the browser.
 - Center-crop vertical framing is the initial default. It does not yet perform face-aware reframing or a full timeline editor.
 - Generated clip captions are suggestions; burned subtitles are based on detected speech segments and may need review.
 - The creator must review each export before publishing.
+
+## Creator Editing Intelligence
+
+Each account has a private editing profile. Creators can set a preferred clip-length range, pacing and opening style in Clip Studio. The API validates and stores these preferences in `creator_clip_preferences`.
+
+The profile also learns from the creator's own keep/reject decisions. It aggregates feedback count, keep rate, average duration of kept and rejected clips, and examples of hooks the creator kept. The next clip-analysis prompt receives this profile and recent feedback for that same account only. Explicit preferences take priority over inferred preferences; the AI is instructed not to overfit isolated decisions or remove context to satisfy a style preference.
+
+This is account-level prompt adaptation, not fine-tuning or training a shared foundation model. It requires no cross-user training data. Creators can change their explicit preferences at any time; choosing automatic defaults lets BOOMIN rely more on their feedback history.
+
+Current learned controls affect clip selection and editorial recommendations. Advanced renderer controls such as custom caption animation, zoom patterns, context banners and timeline edits remain separate rendering features and are not claimed as active just because a creator profile records preferences.
