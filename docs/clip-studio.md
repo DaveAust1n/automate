@@ -5,13 +5,13 @@ Clip Studio turns long-form videos into a ranked set of short-form edits.
 ## Creator workflow
 
 1. Choose a synced video from the creator's connected YouTube channel, or choose a standalone upload.
-2. Upload the original source file. A YouTube URL is used only to identify a video in the creator's own synced channel library; MetroSchedule does not download video media from YouTube.
+2. Upload the original source file. A YouTube URL is used only to identify a video in the creator's own synced channel library; BOOMIN does not download video media from YouTube.
 3. The API creates a tenant-owned clip_jobs record.
-4. The long-running worker downloads the private source object, extracts audio, transcribes it in short chunks, samples up to 36 timestamped video frames, and sends transcript plus visual observations to MetroSchedule AI. Visual analysis uses Gemini when GEMINI_API_KEY is configured; transcription-only analysis remains available as a fallback.
+4. The long-running worker downloads the private source object, extracts audio, transcribes it in short chunks, samples up to 36 timestamped video frames, and sends transcript plus visual observations to BOOMIN AI. Visual analysis uses Gemini when GEMINI_API_KEY is configured; transcription-only analysis remains available as a fallback.
 5. AI returns up to eight standalone clip candidates with validated source-relative timestamps, hooks, editorial scores, reasons and suggested captions.
 6. FFmpeg renders vertical MP4 files, attempts to burn subtitles from the transcript, and stores exports in a private bucket.
 7. The dashboard polls job status and displays signed, short-lived download links.
-8. The creator marks suggestions as a good fit or not a fit. MetroSchedule stores this feedback with the project and includes recent preferences in future clip-selection prompts.
+8. The creator marks suggestions as a good fit or not a fit. BOOMIN stores this feedback with the project and includes recent preferences in future clip-selection prompts.
 
 ## Infrastructure
 
