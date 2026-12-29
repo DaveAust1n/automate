@@ -76,7 +76,7 @@ function App() {
   },[session?.user.id]);
   useEffect(()=>{
     const media=window.matchMedia("(prefers-color-scheme: dark)");
-    const apply=()=>{const resolved=theme==="system"?(media.matches?"dark":"light"):theme;document.documentElement.dataset.theme=resolved;document.documentElement.style.colorScheme=resolved;const meta=document.querySelector('meta[name="theme-color"]');meta?.setAttribute("content",resolved==="dark"?"#101827":"#f7f9fc");};
+    const apply=()=>{const resolved=theme==="system"?(media.matches?"dark":"light"):theme;document.documentElement.dataset.theme=resolved;document.documentElement.style.colorScheme=resolved;const meta=document.querySelector('meta[name="theme-color"]');meta?.setAttribute("content",resolved==="dark"?"#131c29":"#f5f0e6");};
     apply();media.addEventListener("change",apply);return ()=>media.removeEventListener("change",apply);
   },[theme]);
   async function persistMetadata(data:Record<string,unknown>){
