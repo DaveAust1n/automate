@@ -7,6 +7,14 @@ import "../clip-studio.css";
 type ChannelVideo = { youtube_video_id?: string; title?: string; duration_seconds?: number | null; thumbnail_url?: string | null };
 type Clip = { start: number; end: number; title: string; hook: string; reason: string; score: number; caption: string; storagePath?: string; downloadUrl?: string; feedback?: "keep" | "reject" };
 type ClipJob = { analysis_metadata?: { visual_status?: string; visual_frames_analysed?: number }; id: string; status: "queued" | "processing" | "completed" | "failed"; source_title: string; source_type: "upload" | "youtube"; transcript?: string | null; video_duration_seconds?: number | null; clips: Clip[]; summary?: string | null; error_message?: string | null; created_at: string };
+type CreatorEditingPreferences = {
+  preferredDuration: "auto" | "15-30" | "30-45" | "45-60" | "60-90";
+  pacing: "relaxed" | "balanced" | "fast";
+  hookStyle: "auto" | "cold-open" | "context-first" | "question" | "surprise";
+};
+const defaultEditingPreferences: CreatorEditingPreferences = {
+  preferredDuration: "auto", pacing: "balanced", hookStyle: "auto",
+};
 
 const apiBase = () => (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "");
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -37,6 +45,10 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
   const recorderChunks=useRef<Blob[]>([]);
   const recordingTimer=useRef<number|null>(null);
   const [error,setError]=useState("");
+  const [editingPreferences,setEditingPreferences]=useState<CreatorEditingPreferences>(defaultEditingPreferences);
+  const [feedbackCount,setFeedbackCount]=useState(0);
+  const [preferencesBusy,setPreferencesBusy]=useState(false);
+  const [preferencesLoading,setPreferencesLoading]=useState(true);
   const selected=useMemo(()=>videos.find(v=>v.youtube_video_id===selectedVideo),[videos,selectedVideo]);
   useEffect(()=>{if(!file){setPreviewUrl("");return;}const url=URL.createObjectURL(file);setPreviewUrl(url);return()=>URL.revokeObjectURL(url);},[file]);
   useEffect(()=>{if(!voiceUrl)return;return()=>URL.revokeObjectURL(voiceUrl);},[voiceUrl]);
@@ -75,6 +87,14 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
     if(job){const current=(body.jobs??[]).find((item:ClipJob)=>item.id===job.id);if(current)setJob(current);}
   }
   useEffect(()=>{void refreshJobs().catch(e=>setError(e instanceof Error?e.message:"Could not load clip history."));},[session.access_token]);
+  useEffect(()=>{
+    const api=apiBase();if(!api){setPreferencesLoading(false);return;}
+    void fetch(api+"/clips/preferences",{headers:{Authorization:"Bearer "+session.access_token}})
+      .then(async response=>{const body=await response.json().catch(()=>({}));if(!response.ok)throw new Error(body.error??"Could not load editing preferences.");return body;})
+      .then(body=>{setEditingPreferences({...defaultEditingPreferences,...body.preferences});setFeedbackCount(Number(body.feedbackCount??0));})
+      .catch(e=>setError(e instanceof Error?e.message:"Could not load editing preferences."))
+      .finally(()=>setPreferencesLoading(false));
+  },[session.access_token]);
   useEffect(()=>{
     if(!job||job.status==="completed"||job.status==="failed")return;
     const timer=window.setInterval(()=>{void refreshJobs().catch(()=>undefined);},5000);
@@ -162,7 +182,21 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
     }catch(e){setError(e instanceof Error?e.message:"Could not save feedback.");}
     finally{setFeedbackBusy(null);}
   }
-  async function openJob(item:ClipJob){setJob(item);setError("");}
+  async function saveEditingPreferences(event:React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();const api=apiBase();if(!api)return;
+    setPreferencesBusy(true);setError("");setNotice("");
+    try{
+      const response=await fetch(api+"/clips/preferences",{
+        method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},
+        body:JSON.stringify({preferences:editingPreferences})
+      });
+      const body=await response.json().catch(()=>({}));
+      if(!response.ok||!body.saved)throw new Error(body.error??"Could not save editing preferences.");
+      setNotice("Editing preferences saved. Future clip selections will use them alongside your feedback.");
+    }catch(e){setError(e instanceof Error?e.message:"Could not save editing preferences.");}
+    finally{setPreferencesBusy(false);}
+  }
+    async function openJob(item:ClipJob){setJob(item);setError("");}
   const statusLabel=job?.status==="queued"?"Waiting in queue":job?.status==="processing"?"Analysing and rendering":job?.status==="completed"?"Clips ready":job?.status==="failed"?"Processing failed":"";
 
   return <div className="clip-studio">
@@ -215,6 +249,29 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
         <p className="clip-disclaimer">Clip scores are AI estimates of editorial strength, not predictions of views or virality.</p>
       </section>
     </div>
+    <section className="ms-panel clip-preferences">
+      <div className="clip-section-title"><div><span className="clip-step">03</span><h3>Your editing style</h3></div><span className="clip-preference-learning">{feedbackCount} feedback signals</span></div>
+      <p className="clip-preferences-intro">Set your starting style. BOOMIN also learns from the clips you keep or reject, so recommendations become more aligned with your choices over time.</p>
+      <form className="clip-preferences-grid" onSubmit={e=>void saveEditingPreferences(e)}>
+        <label className="clip-field">Preferred clip length
+          <select value={editingPreferences.preferredDuration} onChange={e=>setEditingPreferences(p=>({...p,preferredDuration:e.target.value as CreatorEditingPreferences["preferredDuration"]}))}>
+            <option value="auto">Let BOOMIN decide</option><option value="15-30">15–30 seconds</option><option value="30-45">30–45 seconds</option><option value="45-60">45–60 seconds</option><option value="60-90">60–90 seconds</option>
+          </select>
+        </label>
+        <label className="clip-field">Pacing
+          <select value={editingPreferences.pacing} onChange={e=>setEditingPreferences(p=>({...p,pacing:e.target.value as CreatorEditingPreferences["pacing"]}))}>
+            <option value="relaxed">Relaxed · more breathing room</option><option value="balanced">Balanced · natural rhythm</option><option value="fast">Fast · tighter moments</option>
+          </select>
+        </label>
+        <label className="clip-field">Opening style
+          <select value={editingPreferences.hookStyle} onChange={e=>setEditingPreferences(p=>({...p,hookStyle:e.target.value as CreatorEditingPreferences["hookStyle"]}))}>
+            <option value="auto">Let BOOMIN choose</option><option value="cold-open">Cold open · strongest moment first</option><option value="context-first">Context first</option><option value="question">Question-led hook</option><option value="surprise">Surprise or reveal</option>
+          </select>
+        </label>
+        <div className="clip-preferences-save"><button className="ms-primary" type="submit" disabled={preferencesBusy||preferencesLoading}>{preferencesLoading?"Loading…":preferencesBusy?"Saving…":"Save editing style"}</button></div>
+      </form>
+      <p className="clip-disclaimer">Your profile is private to your account. Feedback guides future recommendations; it does not fine-tune a shared AI model.</p>
+    </section>
     {notice&&<div className="ms-notice">{notice}</div>}{error&&<div className="ms-notice error">{error}</div>}
     {job&&<section className="ms-panel clip-results">
       <div className="clip-results-head"><div><span className="clip-kicker">CURRENT PROJECT</span><h3>{job.source_title}</h3><p>{statusLabel}{job.video_duration_seconds?" · "+Math.round(job.video_duration_seconds/60)+" min source":""}</p></div><span className={"clip-status "+job.status}>{job.status}</span></div>
