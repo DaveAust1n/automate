@@ -1,5 +1,5 @@
 {
-  "name": "@metroschedule/worker",
+  "name": "@boomin/worker",
   "private": true,
   "version": "0.1.0",
   "type": "module",
