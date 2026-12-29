@@ -1,4 +1,61 @@
 {
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.boomin.com.ng"
+        }
+      ],
+      "destination": "https://boomin.com.ng/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "schedule.metrodevops.com.ng"
+        }
+      ],
+      "destination": "https://boomin.com.ng/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "metroschedule.vercel.app"
+        }
+      ],
+      "destination": "https://boomin.com.ng/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "metroschedule-metro-devops-s-projects.vercel.app"
+        }
+      ],
+      "destination": "https://boomin.com.ng/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "metroschedule-git-main-metro-devops-s-projects.vercel.app"
+        }
+      ],
+      "destination": "https://boomin.com.ng/:path*",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/(.*)",

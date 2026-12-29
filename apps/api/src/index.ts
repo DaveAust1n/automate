@@ -61,6 +61,7 @@ const allowedAppOrigins = new Set(
     appUrl,
     "https://schedule.metrodevops.com.ng",
     "https://boomin.com.ng",
+    "https://www.boomin.com.ng",
     ...(process.env.APP_ALLOWED_ORIGINS ?? "").split(","),
   ]
     .map((value) => value?.trim())
@@ -82,7 +83,9 @@ function dashboardOriginFromState(state: string) {
     const origin = Buffer.from(encodedOrigin, "base64url").toString("utf8");
     const parsed = new URL(origin);
     const allowedVercelOrigin = parsed.protocol === "https:" &&
-      (parsed.hostname === "metroschedule.vercel.app" ||
+      (parsed.hostname === "boomin.vercel.app" ||
+        (parsed.hostname.startsWith("boomin-") && parsed.hostname.endsWith(".vercel.app")) ||
+        parsed.hostname === "metroschedule.vercel.app" ||
         (parsed.hostname.startsWith("metroschedule-") && parsed.hostname.endsWith(".vercel.app")));
     return parsed.origin === origin &&
       (allowedAppOrigins.has(parsed.origin) || allowedVercelOrigin)
@@ -112,7 +115,7 @@ await app.register(cors, {
 
 app.get("/health", async () => ({
   status: "ok",
-  service: "metroschedule-api",
+  service: "boomin-api",
   timestamp: new Date().toISOString(),
 }));
 

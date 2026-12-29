@@ -1,60 +1,56 @@
 # BOOMIN
 
-**Your YouTube channel. Your schedule. Just WhatsApp.**
+**Your YouTube workflow, in one workspace.**
 
-BOOMIN is an AI-powered YouTube management platform. Users can chat through WhatsApp or use the dashboard to understand their channel, plan content, improve video metadata and schedule publishing.
+BOOMIN is a YouTube creator workspace for channel research, video preparation, analytics, publishing schedules and creator-approved video clips. It combines a web dashboard with connected messaging workflows.
 
-## AI engine
+## Product capabilities
 
-Groq is the language-model provider. The API sends prompts and permitted channel context to Groq for analysis and recommendations. Keep the Groq key on the server; never expose it in browser code or commit it to Git.
+- Connect and manage an authorised YouTube channel.
+- Research public YouTube videos and competitor content.
+- Prepare video ideas, scripts, titles, descriptions, keywords and thumbnail concepts.
+- Review available channel and video analytics without inventing unavailable metrics.
+- Prepare uploads and schedule publishing through the connected channel.
+- Create captions and short clips from creator-owned or otherwise authorised source files.
+- Share selected AI conversations.
 
-Groq provides reasoning and text generation. YouTube's APIs provide channel data, analytics, search results, uploads and publishing actions. The AI must distinguish measured facts from estimates and recommendations; it must never promise views or virality.
+BOOMIN prepares and organises existing video content. It does not claim to generate complete AI videos from text prompts.
 
 ## Monorepo
 
-- `apps/web` — React + Vite dashboard
-- `apps/api` — Node.js + TypeScript API, Groq integration and WhatsApp webhook
-- `apps/worker` — persistent scheduling and YouTube publishing worker
-- `packages/shared` — shared types and validation
-- `supabase` — database migrations and local configuration
-- `docs/ai-product.md` — AI product scope and integration boundaries
+- `apps/web` — React + Vite dashboard and marketing site.
+- `apps/api` — Fastify API, authentication, AI routing and YouTube integrations.
+- `apps/worker` — persistent publishing, clip and caption workers.
+- `packages/shared` — shared types and validation.
+- `supabase` — database migrations and local configuration.
+- `docs` — product, clip workflow and worker operations.
 
-## AI capabilities planned
+## Development
 
-- Channel health and performance summaries using authorised YouTube Analytics data.
-- Video title, description, tags and content-structure suggestions.
-- Topic ideas, content calendars and publishing-time recommendations.
-- Public YouTube search and competitor content research using permitted public data.
-- Plain-language questions over the user's connected channel data.
-- Clip Studio: analyse authorised source videos, identify strong standalone moments, and render vertical clips with captions for creator review.
-- WhatsApp commands for planning, scheduling and status updates.
-
-## Requirements
-
-- Node.js 22+
-- pnpm 9+
-
-## Getting started
+Requirements: Node.js 22+ and pnpm 9.
 
 ```bash
 pnpm install
 pnpm dev:web
 ```
 
-Copy `.env.example` to the appropriate app environment files. Set secrets only in server-side environment settings. Never commit real credentials.
+Copy `.env.example` into the relevant local environment files. Keep all secrets in server-side environment settings; never commit credentials.
 
-## Product principles
+## Production addresses
 
-- YouTube only for the first release.
-- WhatsApp is the primary assistant interface; dashboard is optional.
-- Groq is called from the backend only.
-- YouTube OAuth permissions are requested transparently and only as needed.
-- Separate persistent worker for scheduled publishing and video clipping.
-- Private source/export storage, tenant-owned clip jobs and creator review before publishing.
-- Tenant isolation and Supabase Row Level Security.
-- OAuth refresh tokens must be encrypted at rest.
-- Webhook events and publishing jobs must be verified/idempotent and safely retried.
+- Web app: https://boomin.com.ng
+- API: https://api.boomin.com.ng
+- YouTube OAuth callback: https://api.boomin.com.ng/auth/youtube/callback
 
-## Current status
+The previous `schedule.metrodevops.com.ng` and legacy Vercel web aliases redirect to `https://boomin.com.ng`. The previous `api-schedule.metrodevops.com.ng` API address remains available during the OAuth callback transition.
 
-Foundation scaffold. Groq, WhatsApp Cloud API, YouTube OAuth, YouTube Analytics, Supabase and production worker hosting are not connected yet.
+## Product and security principles
+
+- YouTube is the first supported creator platform.
+- AI providers run server-side; provider names are not part of the customer-facing interface.
+- YouTube metrics must come from authorised YouTube APIs and must be labelled with their timeframe.
+- Never promise views, subscribers, revenue or virality.
+- Publishing and other externally visible actions require user approval.
+- Clip processing is limited to source videos the creator owns or has permission to edit; BOOMIN does not download arbitrary YouTube videos.
+- OAuth refresh tokens are encrypted at rest.
+- Tenant-owned records are protected with Supabase Row Level Security.

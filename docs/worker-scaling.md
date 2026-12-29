@@ -1,12 +1,12 @@
-# MetroSchedule worker scaling
+# BOOMIN worker scaling
 
 ## Worker processes
 
 | Railway service | Start command | Queue | Concurrency setting |
 | --- | --- | --- | --- |
-| Publishing | `pnpm --filter @metroschedule/worker start:publishing` | `publishing_schedule` | `PUBLISHING_WORKER_CONCURRENCY` |
-| Clip Studio | `pnpm --filter @metroschedule/worker start:clips` | `clip_jobs` | `CLIP_WORKER_CONCURRENCY` |
-| Caption Studio | `pnpm --filter @metroschedule/worker start:captions` | `caption_jobs` | `CAPTION_WORKER_CONCURRENCY` |
+| Publishing | `pnpm --filter @boomin/worker start:publishing` | `publishing_schedule` | `PUBLISHING_WORKER_CONCURRENCY` |
+| Clip Studio | `pnpm --filter @boomin/worker start:clips` | `clip_jobs` | `CLIP_WORKER_CONCURRENCY` |
+| Caption Studio | `pnpm --filter @boomin/worker start:captions` | `caption_jobs` | `CAPTION_WORKER_CONCURRENCY` |
 
 The existing `start` command remains a combined compatibility entrypoint until dedicated services are deployed and verified.
 
