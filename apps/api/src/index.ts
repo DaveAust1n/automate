@@ -868,6 +868,8 @@ app.post<{ Body: { transcript?: string; visualContext?: string; durationSeconds?
           .map((clip: any) => ({
             decision: clip.feedback, source: past.source_title,
             title: String(clip.title ?? ""), hook: String(clip.hook ?? ""),
+            durationSeconds: Math.max(0, Number(clip.end) - Number(clip.start)),
+            editorialScore: Number(clip.score) || null,
             note: String(clip.feedback_note ?? ""),
           }))
       ).slice(0, 24);
