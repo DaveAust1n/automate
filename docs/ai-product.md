@@ -1,8 +1,8 @@
-# MetroSchedule AI product scope
+# BOOMIN AI product scope
 
 ## Product definition
 
-MetroSchedule is an AI YouTube assistant and publishing manager, not merely a date-and-time scheduler. A creator should be able to ask questions in everyday language, receive analysis grounded in their connected channel data, and approve actions such as scheduling a video.
+BOOMIN is an AI YouTube assistant and publishing manager, not merely a date-and-time scheduler. A creator should be able to ask questions in everyday language, receive analysis grounded in their connected channel data, and approve actions such as scheduling a video.
 
 ## What the assistant should do
 
@@ -19,7 +19,7 @@ MetroSchedule is an AI YouTube assistant and publishing manager, not merely a da
 - **Groq:** interprets requests, reasons over supplied context, summarises analytics and generates recommendations. It does not directly authenticate to YouTube or publish videos.
 - **YouTube Data API:** supplies permitted public/channel resources and supports video upload and metadata operations.
 - **YouTube Analytics API:** supplies authorised analytics for the connected creator's own channel.
-- **MetroSchedule API:** authenticates users, enforces tenant permissions, gathers only the context needed, calls Groq, validates proposed actions and records audit history.
+- **BOOMIN API:** authenticates users, enforces tenant permissions, gathers only the context needed, calls Groq, validates proposed actions and records audit history.
 - **Worker:** executes approved scheduled jobs, handles retries and records outcomes.
 - **WhatsApp Cloud API:** transports messages and status notifications.
 
