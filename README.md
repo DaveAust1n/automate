@@ -42,7 +42,7 @@ Copy `.env.example` into the relevant local environment files. Keep all secrets 
 - API: https://api.boomin.com.ng
 - YouTube OAuth callback: https://api.boomin.com.ng/auth/youtube/callback
 
-The previous `schedule.metrodevops.com.ng` and `api-schedule.metrodevops.com.ng` addresses are retained during the transition for compatibility.
+The previous `schedule.metrodevops.com.ng` and legacy Vercel web aliases redirect to `https://boomin.com.ng`. The previous `api-schedule.metrodevops.com.ng` API address remains available during the OAuth callback transition.
 
 ## Product and security principles
 
