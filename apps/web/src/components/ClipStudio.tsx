@@ -121,7 +121,6 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
         setNotice("Uploading your voice-over recording to Cloudflare R2…");
         voicePath=await uploadR2File(api,session.access_token,voiceover,voiceFilename,voiceMime,"voiceover",setUploadProgress);
       }
-      const api=apiBase();if(!api)throw new Error("The clipping API URL is not configured.");
       const response=await fetch(api+"/clips/jobs",{
         method:"POST",
         headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},
