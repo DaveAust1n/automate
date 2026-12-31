@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { Clapperboard, Clock3, Download, Eye, FileVideo, Film, LoaderCircle, Scissors, Sparkles, Upload, Youtube, Mic, Pause, AudioLines } from "lucide-react";
-import { Upload as TusUpload } from "tus-js-client";
 import "../clip-studio.css";
 
 type ChannelVideo = { youtube_video_id?: string; title?: string; duration_seconds?: number | null; thumbnail_url?: string | null };
@@ -9,8 +8,26 @@ type Clip = { start: number; end: number; title: string; hook: string; reason: s
 type ClipJob = { analysis_metadata?: { visual_status?: string; visual_frames_analysed?: number }; id: string; status: "queued" | "processing" | "completed" | "failed"; source_title: string; source_type: "upload" | "youtube"; transcript?: string | null; video_duration_seconds?: number | null; clips: Clip[]; summary?: string | null; error_message?: string | null; created_at: string };
 
 const apiBase = () => (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "");
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
+async function uploadR2File(api: string, token: string, file: Blob, filename: string, mimeType: string, kind: "source" | "voiceover", onProgress: (value: number) => void) {
+  const prepared = await fetch(api + "/clips/uploads/presign", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+    body: JSON.stringify({ filename, mimeType, sizeBytes: file.size, kind }),
+  });
+  const payload = await prepared.json().catch(() => ({}));
+  if (!prepared.ok || !payload.uploadUrl || !payload.storagePath) throw new Error(payload.error ?? "Could not prepare the secure upload.");
+  await new Promise<void>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", payload.uploadUrl);
+    xhr.setRequestHeader("Content-Type", mimeType);
+    xhr.upload.onprogress = event => { if (event.lengthComputable) onProgress(Math.round(event.loaded / event.total * 100)); };
+    xhr.onload = () => xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error("Cloudflare R2 upload failed (HTTP " + xhr.status + ")."));
+    xhr.onerror = () => reject(new Error("Network error while uploading to Cloudflare R2."));
+    xhr.onabort = () => reject(new Error("Upload was cancelled."));
+    xhr.send(file);
+  });
+  return String(payload.storagePath);
+}
 const timecode = (seconds: number) => { const s=Math.max(0,Math.floor(seconds)); return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0"); };
 
 export default function ClipStudio({ session, videos }: { session: Session; videos: ChannelVideo[] }) {
@@ -22,7 +39,6 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
   const [history,setHistory]=useState<ClipJob[]>([]);
   const [busy,setBusy]=useState(false);
   const [uploadProgress,setUploadProgress]=useState(0);
-  const [pendingUpload,setPendingUpload]=useState<{fingerprint:string;path:string}|null>(null);
   const [feedbackBusy,setFeedbackBusy]=useState<number|null>(null);
   const [notice,setNotice]=useState("");
   const [audioMode,setAudioMode]=useState<"original"|"voiceover">("original");
@@ -83,57 +99,25 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
 
   async function createJob(event:React.FormEvent<HTMLFormElement>) {
     event.preventDefault();setError("");setNotice("");
-    if(!supabaseUrl||!publishableKey){setError("Storage is not configured.");return;}
+    if(!apiBase()){setError("The upload API is not configured.");return;}
     if(!file){setError("Choose the original video file to analyse and render.");return;}
     if(!file.type.startsWith("video/")){setError("Choose a supported video file.");return;}
     if(file.size>2*1024*1024*1024){setError("The current source upload limit is 2 GB.");return;}
     if(sourceType==="youtube"&&!selected){setError("Choose a video from your connected channel.");return;}
     const sourceTitle=sourceType==="youtube"?(selected?.title??"YouTube video"):(title.trim()||file.name);
-    // Supabase bucket allows the registered x-matroska MIME alias; browsers may report video/matroska.
-    const uploadMimeType=file.type==="video/matroska"?"video/x-matroska":file.type;
     setBusy(true);
     try{
-      setNotice("Uploading your source video securely…");setUploadProgress(0);
-      const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
-      const fingerprint=file.name+"|"+file.size+"|"+file.lastModified;
-      const path=pendingUpload?.fingerprint===fingerprint?pendingUpload.path:session.user.id+"/"+crypto.randomUUID()+"-"+safeName;
-      setPendingUpload({fingerprint,path});
-      const projectRef=new URL(supabaseUrl).hostname.split(".")[0];
-      await new Promise<void>((resolve,reject)=>{
-        const upload=new TusUpload(file,{
-          endpoint:"https://"+projectRef+".storage.supabase.co/storage/v1/upload/resumable",
-          retryDelays:[0,3000,5000,10000,20000],
-          headers:{authorization:"Bearer "+session.access_token,apikey:publishableKey},
-          uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,chunkSize:6*1024*1024,
-          metadata:{bucketName:"clip-sources",objectName:path,contentType:uploadMimeType,cacheControl:"3600"},
-          onError:reject,
-          onProgress:(uploaded,total)=>setUploadProgress(Math.round(uploaded/total*100)),
-          onSuccess:()=>resolve(),
-        });
-        void upload.findPreviousUploads().then(previous=>{
-          if(previous.length)upload.resumeFromPreviousUpload(previous[0]!);
-          upload.start();
-        }).catch(reject);
-      });
+      const api=apiBase();if(!api)throw new Error("The clipping API URL is not configured.");
+      setNotice("Uploading your source video securely to Cloudflare R2…");setUploadProgress(0);
+      const uploadMimeType=file.type==="video/matroska"?"video/x-matroska":file.type||"video/mp4";
+      const path=await uploadR2File(api,session.access_token,file,file.name,uploadMimeType,"source",setUploadProgress);
       let voicePath:string|null=null,voiceMime:string|null=null,voiceFilename:string|null=null;
       if(audioMode==="voiceover"&&voiceover){
         voiceMime=voiceover.type.startsWith("audio/mp4")?"audio/mp4":"audio/webm";
         voiceFilename="voiceover."+(voiceMime==="audio/mp4"?"m4a":"webm");
-        voicePath=session.user.id+"/"+crypto.randomUUID()+"-"+voiceFilename;
-        setNotice("Uploading your voice-over recording…");
-        await new Promise<void>((resolve,reject)=>{
-          const upload=new TusUpload(voiceover,{
-            endpoint:"https://"+projectRef+".storage.supabase.co/storage/v1/upload/resumable",
-            retryDelays:[0,3000,5000,10000,20000],
-            headers:{authorization:"Bearer "+session.access_token,apikey:publishableKey},
-            uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,chunkSize:2*1024*1024,
-            metadata:{bucketName:"clip-sources",objectName:voicePath!,contentType:voiceMime!,cacheControl:"3600"},
-            onError:reject,onProgress:(uploaded,total)=>setUploadProgress(Math.round(uploaded/total*100)),onSuccess:()=>resolve(),
-          });
-          void upload.findPreviousUploads().then(previous=>{if(previous.length)upload.resumeFromPreviousUpload(previous[0]!);upload.start();}).catch(reject);
-        });
+        setNotice("Uploading your voice-over recording to Cloudflare R2…");
+        voicePath=await uploadR2File(api,session.access_token,voiceover,voiceFilename,voiceMime,"voiceover",setUploadProgress);
       }
-      const api=apiBase();if(!api)throw new Error("The clipping API URL is not configured.");
       const response=await fetch(api+"/clips/jobs",{
         method:"POST",
         headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},
@@ -141,7 +125,7 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
       });
       const body=await response.json().catch(()=>({}));
       if(!response.ok||!body.job)throw new Error(body.error??"Could not create the clipping job.");
-      setJob(body.job);setNotice("Video received. BOOMIN is transcribing it and finding clip-worthy moments.");setUploadProgress(100);setPendingUpload(null);
+      setJob(body.job);setNotice("Video received. BOOMIN is transcribing it and finding clip-worthy moments.");setUploadProgress(100);
       setFile(null);setTitle("");setVoiceover(null);setVoiceUrl("");
     }catch(e){setError(e instanceof Error?e.message:"Could not start clipping.");}
     finally{setBusy(false);}
@@ -200,7 +184,7 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
               <label>Original video audio underneath <b>{originalVolume}%</b><input type="range" min="0" max="100" value={originalVolume} onChange={e=>setOriginalVolume(Number(e.target.value))}/><small>Set to 0% to use only your voice-over.</small></label>
             </div>}
           </div>
-          <div className="clip-processing-note"><Sparkles size={15}/><span>AI transcribes the audio, scores moments for standalone value and renders selected clips in vertical format. Large uploads can resume after network interruptions.</span></div>
+          <div className="clip-processing-note"><Sparkles size={15}/><span>AI transcribes the audio, scores moments for standalone value and renders selected clips in vertical format. Uploads go directly to BOOMIN’s private Cloudflare storage.</span></div>
           {busy&&<div className="clip-upload-progress"><span>Secure upload</span><b>{uploadProgress}%</b><i><span style={{width:uploadProgress+"%"}}/></i></div>}
           <button className="ms-primary clip-start" type="submit" disabled={busy||!file||(sourceType==="youtube"&&!selected)||(audioMode==="voiceover"&&!voiceover)}><Scissors size={16}/>{busy?"Uploading…":"Find my best clips"}</button>
         </form>
