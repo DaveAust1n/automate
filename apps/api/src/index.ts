@@ -896,8 +896,11 @@ app.get("/captions/jobs", async (request, reply) => {
     if (error) throw error;
     const jobs = await Promise.all((data ?? []).map(async (job: any) => {
       if (!job.export_storage_path) return job;
-      const { data: signed } = await adminSupabase!.storage.from("caption-exports").createSignedUrl(job.export_storage_path, 900);
-      return { ...job, download_url: signed?.signedUrl ?? null };
+      try {
+        return { ...job, download_url: createR2PresignedUrl("GET", job.export_storage_path, 900) };
+      } catch {
+        return { ...job, download_url: null };
+      }
     }));
     return reply.send({ jobs });
   } catch (error) {
