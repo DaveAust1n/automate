@@ -39,7 +39,6 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
   const [history,setHistory]=useState<ClipJob[]>([]);
   const [busy,setBusy]=useState(false);
   const [uploadProgress,setUploadProgress]=useState(0);
-  const [pendingUpload,setPendingUpload]=useState<{fingerprint:string;path:string}|null>(null);
   const [feedbackBusy,setFeedbackBusy]=useState<number|null>(null);
   const [notice,setNotice]=useState("");
   const [audioMode,setAudioMode]=useState<"original"|"voiceover">("original");
@@ -106,8 +105,6 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
     if(file.size>2*1024*1024*1024){setError("The current source upload limit is 2 GB.");return;}
     if(sourceType==="youtube"&&!selected){setError("Choose a video from your connected channel.");return;}
     const sourceTitle=sourceType==="youtube"?(selected?.title??"YouTube video"):(title.trim()||file.name);
-    // Supabase bucket allows the registered x-matroska MIME alias; browsers may report video/matroska.
-    const uploadMimeType=file.type==="video/matroska"?"video/x-matroska":file.type;
     setBusy(true);
     try{
       const api=apiBase();if(!api)throw new Error("The clipping API URL is not configured.");
@@ -128,7 +125,7 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
       });
       const body=await response.json().catch(()=>({}));
       if(!response.ok||!body.job)throw new Error(body.error??"Could not create the clipping job.");
-      setJob(body.job);setNotice("Video received. BOOMIN is transcribing it and finding clip-worthy moments.");setUploadProgress(100);setPendingUpload(null);
+      setJob(body.job);setNotice("Video received. BOOMIN is transcribing it and finding clip-worthy moments.");setUploadProgress(100);
       setFile(null);setTitle("");setVoiceover(null);setVoiceUrl("");
     }catch(e){setError(e instanceof Error?e.message:"Could not start clipping.");}
     finally{setBusy(false);}
