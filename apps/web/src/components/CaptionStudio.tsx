@@ -1,14 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { AudioLines, Download, Film, LoaderCircle, Mic, MicOff, Pause, Play, Sparkles, Upload, WandSparkles } from "lucide-react";
-import { Upload as TusUpload } from "tus-js-client";
 import "../caption-studio.css";
 
 type Segment={start:number;end:number;text:string};
 type CaptionJob={id:string;source_title:string;status:"queued"|"processing"|"completed"|"failed";audio_mode:"original"|"voiceover";transcript?:string|null;transcript_segments?:Segment[];caption_style?:Record<string,unknown>|null;download_url?:string|null;error_message?:string|null;created_at:string;video_duration_seconds?:number|null};
 const apiBase=()=> (import.meta.env.VITE_API_URL as string|undefined)?.replace(/\/$/,"");
-const supabaseUrl=import.meta.env.VITE_SUPABASE_URL as string|undefined;
-const publishableKey=import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string|undefined;
 
 export default function CaptionStudio({session}:{session:Session}) {
   const [file,setFile]=useState<File|null>(null);
@@ -69,19 +66,19 @@ export default function CaptionStudio({session}:{session:Session}) {
   }
   function stopRecording(){if(recorder.current?.state==="recording")recorder.current.stop();}
   function formatTime(value:number){return String(Math.floor(value/60)).padStart(2,"0")+":"+String(value%60).padStart(2,"0");}
-  async function uploadMedia(blob:Blob,path:string,name:string,mime:string){
-    if(!supabaseUrl||!publishableKey)throw new Error("Secure media storage is not configured.");
-    const projectRef=new URL(supabaseUrl).hostname.split(".")[0];
+  async function uploadMedia(blob:Blob,name:string,mime:string,kind:"source"|"voiceover"){
+    const api=apiBase();if(!api)throw new Error("The Caption Studio API URL is not configured.");
+    const prepared=await fetch(api+"/clips/uploads/presign",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({filename:name,mimeType:mime,sizeBytes:blob.size,kind})});
+    const payload=await prepared.json().catch(()=>({}));
+    if(!prepared.ok||!payload.uploadUrl||!payload.storagePath)throw new Error(payload.error??"Could not prepare the secure upload.");
     await new Promise<void>((resolve,reject)=>{
-      const upload=new TusUpload(blob,{
-        endpoint:"https://"+projectRef+".storage.supabase.co/storage/v1/upload/resumable",
-        retryDelays:[0,3000,5000,10000,20000],headers:{authorization:"Bearer "+session.access_token,apikey:publishableKey},
-        uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,chunkSize:6*1024*1024,
-        metadata:{bucketName:"caption-sources",objectName:path,contentType:mime,cacheControl:"3600",filename:name},
-        onError:reject,onProgress:(sent,total)=>setProgress(Math.round(sent/total*100)),onSuccess:()=>resolve(),
-      });
-      void upload.findPreviousUploads().then(previous=>{if(previous.length)upload.resumeFromPreviousUpload(previous[0]!);upload.start();}).catch(reject);
+      const xhr=new XMLHttpRequest();xhr.open("PUT",payload.uploadUrl);xhr.setRequestHeader("Content-Type",mime);
+      xhr.upload.onprogress=event=>{if(event.lengthComputable)setProgress(Math.round(event.loaded/event.total*100));};
+      xhr.onload=()=>xhr.status>=200&&xhr.status<300?resolve():reject(new Error("Cloudflare R2 upload failed (HTTP "+xhr.status+")."));
+      xhr.onerror=()=>reject(new Error("Network error while uploading to Cloudflare R2."));
+      xhr.send(blob);
     });
+    return String(payload.storagePath);
   }
   async function createProject(event:React.FormEvent<HTMLFormElement>){
     event.preventDefault();setError("");setNotice("");
@@ -92,14 +89,14 @@ export default function CaptionStudio({session}:{session:Session}) {
     setBusy(true);setProgress(0);
     try{
       const videoMime=file.type==="video/matroska"?"video/x-matroska":file.type||"video/mp4";
-      const videoPath=session.user.id+"/"+crypto.randomUUID()+"-"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
-      setNotice("Uploading your video securely…");await uploadMedia(file,videoPath,file.name,videoMime);
+      setNotice("Uploading your video securely to Cloudflare R2…");
+      const videoPath=await uploadMedia(file,file.name,videoMime,"source");
       let voicePath:string|null=null,voiceMime:string|null=null,voiceName:string|null=null;
       if(mode==="voiceover"&&voiceover){
         voiceMime=voiceover.type.startsWith("audio/mp4")?"audio/mp4":"audio/webm";
         voiceName="voiceover."+ (voiceMime==="audio/mp4"?"m4a":"webm");
-        voicePath=session.user.id+"/"+crypto.randomUUID()+"-"+voiceName;
-        setNotice("Uploading your voice-over…");await uploadMedia(voiceover,voicePath,voiceName,voiceMime);
+        setNotice("Uploading your voice-over to Cloudflare R2…");
+        voicePath=await uploadMedia(voiceover,voiceName,voiceMime,"voiceover");
       }
       const response=await fetch(api+"/captions/jobs",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({
         sourceTitle:title.trim()||file.name,sourceStoragePath:videoPath,sourceFilename:file.name,sourceMimeType:videoMime,sourceSizeBytes:file.size,
