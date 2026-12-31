@@ -184,7 +184,7 @@ export default function ClipStudio({ session, videos }: { session: Session; vide
               <label>Original video audio underneath <b>{originalVolume}%</b><input type="range" min="0" max="100" value={originalVolume} onChange={e=>setOriginalVolume(Number(e.target.value))}/><small>Set to 0% to use only your voice-over.</small></label>
             </div>}
           </div>
-          <div className="clip-processing-note"><Sparkles size={15}/><span>AI transcribes the audio, scores moments for standalone value and renders selected clips in vertical format. Large uploads can resume after network interruptions.</span></div>
+          <div className="clip-processing-note"><Sparkles size={15}/><span>AI transcribes the audio, scores moments for standalone value and renders selected clips in vertical format. Uploads go directly to BOOMIN’s private Cloudflare storage.</span></div>
           {busy&&<div className="clip-upload-progress"><span>Secure upload</span><b>{uploadProgress}%</b><i><span style={{width:uploadProgress+"%"}}/></i></div>}
           <button className="ms-primary clip-start" type="submit" disabled={busy||!file||(sourceType==="youtube"&&!selected)||(audioMode==="voiceover"&&!voiceover)}><Scissors size={16}/>{busy?"Uploading…":"Find my best clips"}</button>
         </form>
