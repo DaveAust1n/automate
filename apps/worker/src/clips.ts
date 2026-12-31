@@ -164,14 +164,22 @@ async function analyseVisualFrames(source: string, workDir: string, duration: nu
 }
 
 async function downloadSource(job: Job, destination: string) {
-  const signedUrl = createR2PresignedUrl("GET", job.source_storage_path, 1800);
+  const isR2Object = job.source_storage_path.includes("/source/");
+  const signedUrl = isR2Object
+    ? createR2PresignedUrl("GET", job.source_storage_path, 1800)
+    : (await db.storage.from("clip-sources").createSignedUrl(job.source_storage_path, 1800)).data?.signedUrl;
+  if (!signedUrl) throw new Error("Could not securely access the uploaded source video.");
   const response = await fetch(signedUrl);
   if (!response.ok || !response.body) throw new Error("Could not download the source video from Cloudflare R2 (HTTP " + response.status + ").");
   await pipeline(Readable.fromWeb(response.body as any), createWriteStream(destination));
 }
 async function downloadVoiceover(job: Job, destination: string) {
   if (!job.voiceover_storage_path) throw new Error("The Clip Studio voice-over file is missing.");
-  const signedUrl = createR2PresignedUrl("GET", job.voiceover_storage_path, 1800);
+  const isR2Object = job.voiceover_storage_path.includes("/voiceover/");
+  const signedUrl = isR2Object
+    ? createR2PresignedUrl("GET", job.voiceover_storage_path, 1800)
+    : (await db.storage.from("clip-sources").createSignedUrl(job.voiceover_storage_path, 1800)).data?.signedUrl;
+  if (!signedUrl) throw new Error("Could not securely access the voice-over recording.");
   const response = await fetch(signedUrl);
   if (!response.ok || !response.body) throw new Error("Could not download the voice-over recording from Cloudflare R2 (HTTP " + response.status + ").");
   await pipeline(Readable.fromWeb(response.body as any), createWriteStream(destination));
@@ -241,7 +249,7 @@ async function processJob(job: Job) {
       const clip=analysis.clips[i]!;
       const output=await renderClip(source,workDir,clip,segments,i,captionStyle,voiceoverPath,job.original_audio_volume??20);
       captionCueCount+=buildAssSubtitles(segments,captionStyle,clip.start,clip.end).cueCount;
-      const storagePath=job.user_id+"/"+job.id+"/clip-"+String(i+1).padStart(2,"0")+".mp4";
+      const storagePath=job.user_id+"/exports/"+job.id+"/clip-"+String(i+1).padStart(2,"0")+".mp4";
       const bytes=await readFile(output);
       const uploadUrl = createR2PresignedUrl("PUT", storagePath, 900);
       const uploadResponse = await fetch(uploadUrl, { method: "PUT", headers: { "Content-Type": "video/mp4" }, body: bytes });
