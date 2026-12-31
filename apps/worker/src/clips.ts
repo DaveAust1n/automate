@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { createR2PresignedUrl } from "./lib/r2.js";
 import { analyseCaptionStyleFromFrames, buildAssSubtitles, type CaptionStyle } from "./captions.js";
 import { transcribeAudioWithFallback } from "./ai-providers.js";
 import { randomBytes } from "node:crypto";
@@ -163,19 +164,17 @@ async function analyseVisualFrames(source: string, workDir: string, duration: nu
 }
 
 async function downloadSource(job: Job, destination: string) {
-  const {data:signed,error}=await db.storage.from("clip-sources").createSignedUrl(job.source_storage_path,1800);
-  if(error||!signed?.signedUrl)throw new Error("Could not securely access the uploaded source video.");
-  const response=await fetch(signed.signedUrl);
-  if(!response.ok||!response.body)throw new Error("Could not download the source video (HTTP "+response.status+").");
-  await pipeline(Readable.fromWeb(response.body as any),createWriteStream(destination));
+  const signedUrl = createR2PresignedUrl("GET", job.source_storage_path, 1800);
+  const response = await fetch(signedUrl);
+  if (!response.ok || !response.body) throw new Error("Could not download the source video from Cloudflare R2 (HTTP " + response.status + ").");
+  await pipeline(Readable.fromWeb(response.body as any), createWriteStream(destination));
 }
 async function downloadVoiceover(job: Job, destination: string) {
   if (!job.voiceover_storage_path) throw new Error("The Clip Studio voice-over file is missing.");
-  const {data:signed,error}=await db.storage.from("clip-sources").createSignedUrl(job.voiceover_storage_path,1800);
-  if(error||!signed?.signedUrl)throw new Error("Could not securely access the voice-over recording.");
-  const response=await fetch(signed.signedUrl);
-  if(!response.ok||!response.body)throw new Error("Could not download the voice-over recording (HTTP "+response.status+").");
-  await pipeline(Readable.fromWeb(response.body as any),createWriteStream(destination));
+  const signedUrl = createR2PresignedUrl("GET", job.voiceover_storage_path, 1800);
+  const response = await fetch(signedUrl);
+  if (!response.ok || !response.body) throw new Error("Could not download the voice-over recording from Cloudflare R2 (HTTP " + response.status + ").");
+  await pipeline(Readable.fromWeb(response.body as any), createWriteStream(destination));
 }
 async function requestClipAnalysis(transcript: string, visualContext: string, durationSeconds: number, title: string, userId: string) {
   const response=await fetch(apiPublicUrl+"/internal/clips/analyse",{
@@ -244,8 +243,9 @@ async function processJob(job: Job) {
       captionCueCount+=buildAssSubtitles(segments,captionStyle,clip.start,clip.end).cueCount;
       const storagePath=job.user_id+"/"+job.id+"/clip-"+String(i+1).padStart(2,"0")+".mp4";
       const bytes=await readFile(output);
-      const {error}=await db.storage.from("clip-exports").upload(storagePath,bytes,{contentType:"video/mp4",upsert:true});
-      if(error)throw error;
+      const uploadUrl = createR2PresignedUrl("PUT", storagePath, 900);
+      const uploadResponse = await fetch(uploadUrl, { method: "PUT", headers: { "Content-Type": "video/mp4" }, body: bytes });
+      if (!uploadResponse.ok) throw new Error("Could not store the rendered clip in Cloudflare R2 (HTTP " + uploadResponse.status + ").");
       rendered.push({...clip,storagePath});
     }
     const {error}=await db.from("clip_jobs").update({
