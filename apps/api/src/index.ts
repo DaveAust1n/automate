@@ -5,6 +5,7 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { decryptToken, encryptToken } from "./lib/google-oauth.js";
 import { askWithFallback } from "./lib/ai-router.js";
 import { researchPublicYouTubeVideos, type YouTubeResearchVideo } from "./lib/youtube-research.js";
+import { createR2PresignedUrl, isR2Configured } from "./lib/r2.js";
 
 const app = Fastify({ logger: true, trustProxy: true });
 
@@ -692,6 +693,30 @@ app.post<{ Body: AiScheduleBody }>("/ai/actions/schedule", async (request, reply
   }
 });
 
+app.post<{ Body: { filename?: string; mimeType?: string; sizeBytes?: number; kind?: "source" | "voiceover" } }>("/clips/uploads/presign", async (request, reply) => {
+  try {
+    const user = await authenticatedUser(request.headers.authorization);
+    if (!user) return reply.code(401).send({ error: "Sign in before uploading a video." });
+    if (!isR2Configured()) return reply.code(503).send({ error: "Cloudflare R2 storage is not enabled yet. Please try again after setup is complete." });
+    const filename = String(request.body?.filename ?? "").trim().slice(0, 255);
+    const mimeType = String(request.body?.mimeType ?? "").trim().slice(0, 100);
+    const sizeBytes = Number(request.body?.sizeBytes);
+    const kind = request.body?.kind === "voiceover" ? "voiceover" : "source";
+    const validType = kind === "voiceover" ? mimeType.startsWith("audio/") : mimeType.startsWith("video/");
+    const maxSize = kind === "voiceover" ? 200 * 1024 * 1024 : 2 * 1024 * 1024 * 1024;
+    if (!filename || !validType || !Number.isSafeInteger(sizeBytes) || sizeBytes < 1 || sizeBytes > maxSize) {
+      return reply.code(400).send({ error: kind === "voiceover" ? "Choose a valid audio recording under 200 MB." : "Choose a valid video under 2 GB." });
+    }
+    const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const objectKey = user.id + "/" + kind + "/" + randomBytes(16).toString("hex") + "-" + safeName;
+    const uploadUrl = createR2PresignedUrl("PUT", objectKey, 900);
+    return reply.send({ storagePath: objectKey, uploadUrl, expiresIn: 900 });
+  } catch (error) {
+    request.log.error({ err: error }, "Could not prepare R2 upload");
+    return reply.code(500).send({ error: "Could not prepare the secure upload." });
+  }
+});
+
 type CreateClipJobBody = {
   sourceType?: "upload" | "youtube";
   sourceTitle?: string;
@@ -770,8 +795,11 @@ app.get("/clips/jobs", async (request, reply) => {
     const jobs = await Promise.all((data ?? []).map(async (job: any) => {
       const clips = await Promise.all((Array.isArray(job.clips) ? job.clips : []).map(async (clip: any) => {
         if (!clip.storagePath) return clip;
-        const { data: signed } = await adminSupabase!.storage.from("clip-exports").createSignedUrl(clip.storagePath, 900);
-        return { ...clip, downloadUrl: signed?.signedUrl ?? null };
+        try {
+          return { ...clip, downloadUrl: createR2PresignedUrl("GET", clip.storagePath, 900) };
+        } catch {
+          return { ...clip, downloadUrl: null };
+        }
       }));
       return { ...job, clips };
     }));
