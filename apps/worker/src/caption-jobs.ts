@@ -41,7 +41,11 @@ function durationFrom(stderr: string) {
   return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : 0;
 }
 async function download(pathname: string, destination: string) {
-  const signedUrl = createR2PresignedUrl("GET", pathname, 900);
+  const isR2Object = pathname.includes("/source/") || pathname.includes("/voiceover/");
+  const signedUrl = isR2Object
+    ? createR2PresignedUrl("GET", pathname, 900)
+    : (await db!.storage.from("caption-sources").createSignedUrl(pathname, 900)).data?.signedUrl;
+  if (!signedUrl) throw new Error("Could not create a secure media download link.");
   const response = await fetch(signedUrl);
   if (!response.ok || !response.body) throw new Error("Could not download uploaded media from Cloudflare R2 (HTTP " + response.status + ").");
   await pipeline(Readable.fromWeb(response.body as any), createWriteStream(destination));
@@ -109,7 +113,7 @@ async function processJob(job: CaptionJob) {
     base.push("-vf",subtitleFilter,"-c:v","libx264","-preset","veryfast","-crf","22","-c:a","aac","-b:a","160k","-movflags","+faststart",output);
     await ffmpeg(base);
     const bytes=await readFile(output);
-    const exportPath=job.user_id+"/"+job.id+"/captioned-video.mp4";
+    const exportPath=job.user_id+"/caption-exports/"+job.id+"/captioned-video.mp4";
     const uploadUrl = createR2PresignedUrl("PUT", exportPath, 900);
     const uploadResponse = await fetch(uploadUrl, { method: "PUT", headers: { "Content-Type": "video/mp4" }, body: bytes });
     if (!uploadResponse.ok) throw new Error("Could not store the captioned video in Cloudflare R2 (HTTP " + uploadResponse.status + ").");
