@@ -796,7 +796,10 @@ app.get("/clips/jobs", async (request, reply) => {
       const clips = await Promise.all((Array.isArray(job.clips) ? job.clips : []).map(async (clip: any) => {
         if (!clip.storagePath) return clip;
         try {
-          return { ...clip, downloadUrl: createR2PresignedUrl("GET", clip.storagePath, 900) };
+          const downloadUrl = clip.storagePath.includes("/exports/")
+            ? createR2PresignedUrl("GET", clip.storagePath, 900)
+            : (await adminSupabase!.storage.from("clip-exports").createSignedUrl(clip.storagePath, 900)).data?.signedUrl ?? null;
+          return { ...clip, downloadUrl };
         } catch {
           return { ...clip, downloadUrl: null };
         }
@@ -897,7 +900,10 @@ app.get("/captions/jobs", async (request, reply) => {
     const jobs = await Promise.all((data ?? []).map(async (job: any) => {
       if (!job.export_storage_path) return job;
       try {
-        return { ...job, download_url: createR2PresignedUrl("GET", job.export_storage_path, 900) };
+        const download_url = job.export_storage_path.includes("/caption-exports/")
+          ? createR2PresignedUrl("GET", job.export_storage_path, 900)
+          : (await adminSupabase!.storage.from("caption-exports").createSignedUrl(job.export_storage_path, 900)).data?.signedUrl ?? null;
+        return { ...job, download_url };
       } catch {
         return { ...job, download_url: null };
       }
